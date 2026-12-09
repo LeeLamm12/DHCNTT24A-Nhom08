@@ -11,5 +11,6 @@ var app = builder.Build();
 
 app.MapControllers();
 app.Run();
+app.MapGet("/healthz", () => Results.Ok(new { status = "ok" }));
 
 public partial class Program { }
