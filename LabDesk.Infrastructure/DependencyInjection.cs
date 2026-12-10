@@ -4,6 +4,8 @@ using LabDesk.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace LabDesk.Infrastructure;
 
@@ -24,6 +26,12 @@ public static class DependencyInjection
             .AddRoles<IdentityRole<Guid>>();
 
         services.AddScoped<IPasswordHasher<AppUser>, Argon2PasswordHasher>();
+        services.AddOptions<JwtSettings>()
+            .Bind(configuration.GetSection(JwtSettings.SectionName))
+            .Validate(settings => settings.IsValid, "JwtSettings requires Issuer, Audience, a Secret of at least 32 bytes, and a positive AccessMinutes value.")
+            .ValidateOnStart();
+        services.TryAddSingleton<TimeProvider>(TimeProvider.System);
+        services.AddSingleton<IJwtTokenService, JwtTokenService>();
         return services;
     }
 }
