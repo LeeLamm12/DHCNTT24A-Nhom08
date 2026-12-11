@@ -19,6 +19,11 @@ public static class DependencyInjection
         services.AddScoped<DeleteLabCommandHandler>();
         services.AddScoped<GetLabByIdQueryHandler>();
         services.AddScoped<ListLabsQueryHandler>();
+        services.AddScoped<CreateTicketCommandHandler>();
+        services.AddScoped<ChangeTicketStatusCommandHandler>();
+        services.AddScoped<ChangeTicketPriorityCommandHandler>();
+        services.AddScoped<GetTicketByIdQueryHandler>();
+        services.AddScoped<ListTicketsQueryHandler>();
         return services;
     }
 }
