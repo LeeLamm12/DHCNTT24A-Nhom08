@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using LabDesk.Application.Tickets;
 using LabDesk.Application.Auth;
+using LabDesk.Application.Labs;
 
 namespace LabDesk.Application;
 
@@ -13,6 +14,11 @@ public static class DependencyInjection
         services.AddScoped<LoginCommandHandler>();
         services.AddScoped<RefreshCommandHandler>();
         services.AddScoped<LogoutCommandHandler>();
+        services.AddScoped<CreateLabCommandHandler>();
+        services.AddScoped<UpdateLabCommandHandler>();
+        services.AddScoped<DeleteLabCommandHandler>();
+        services.AddScoped<GetLabByIdQueryHandler>();
+        services.AddScoped<ListLabsQueryHandler>();
         return services;
     }
 }
