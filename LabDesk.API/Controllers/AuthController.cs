@@ -1,11 +1,13 @@
 using LabDesk.API.Contracts;
 using LabDesk.Application.Auth;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace LabDesk.API.Controllers;
 
 [ApiController]
 [Route("api/auth")]
+[EnableRateLimiting("auth")]
 public sealed class AuthController(
     RegisterCommandHandler registerHandler,
     LoginCommandHandler loginHandler,
