@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using LabDesk.Application.Tickets;
+using LabDesk.Application.Auth;
 
 namespace LabDesk.Application;
 
@@ -8,6 +9,10 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddSingleton<ITicketEventPublisher, LoggingTicketEventPublisher>();
+        services.AddScoped<RegisterCommandHandler>();
+        services.AddScoped<LoginCommandHandler>();
+        services.AddScoped<RefreshCommandHandler>();
+        services.AddScoped<LogoutCommandHandler>();
         return services;
     }
 }
