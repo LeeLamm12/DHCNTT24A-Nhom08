@@ -1,6 +1,7 @@
 using System.Reflection;
 using LabDesk.API.Controllers;
 using LabDesk.Application.Abstractions;
+using LabDesk.Application.Common;
 using LabDesk.Application.Machines.Qr;
 using LabDesk.Domain.Entities;
 using LabDesk.Domain.Interfaces;
@@ -59,18 +60,16 @@ public class QrCodesControllerTests : IDisposable
     }
 
     [Fact]
-    public async Task Issue_EmptyId_Returns400()
+    public async Task Issue_EmptyId_PropagatesBusinessRuleException()
     {
-        var result = Assert.IsType<BadRequestObjectResult>(await _controller.Issue(Guid.Empty, Ct));
-        Assert.Equal(400, result.StatusCode);
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _controller.Issue(Guid.Empty, Ct));
     }
 
     [Fact]
-    public async Task Issue_MissingMachine_Returns404()
+    public async Task Issue_MissingMachine_PropagatesNotFoundException()
     {
         _machines.Setup(m => m.GetByIdAsync(_machine.Id, Ct)).ReturnsAsync((Machine?)null);
-        var result = Assert.IsType<NotFoundObjectResult>(await _controller.Issue(_machine.Id, Ct));
-        Assert.Equal(404, result.StatusCode);
+        await Assert.ThrowsAsync<NotFoundException>(() => _controller.Issue(_machine.Id, Ct));
     }
 
     [Fact]
@@ -88,37 +87,34 @@ public class QrCodesControllerTests : IDisposable
     }
 
     [Fact]
-    public async Task Resolve_TamperedToken_Returns400()
+    public async Task Resolve_TamperedToken_PropagatesBusinessRuleException()
     {
         const string tampered = Token + "x";
         var id = Guid.Empty;
         var version = 0;
         _tokens.Setup(t => t.TryValidate(tampered, out id, out version)).Returns(false);
 
-        var result = Assert.IsType<BadRequestObjectResult>(await _controller.Resolve(tampered, Ct));
-        Assert.Equal(400, result.StatusCode);
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _controller.Resolve(tampered, Ct));
         _machines.VerifyNoOtherCalls();
     }
 
     [Fact]
-    public async Task Resolve_PreviousVersion_Returns400()
+    public async Task Resolve_PreviousVersion_PropagatesBusinessRuleException()
     {
         SetupValidToken();
         _machine.RotateQr();
         _machines.Setup(m => m.GetByIdAsync(_machine.Id, Ct)).ReturnsAsync(_machine);
 
-        var result = Assert.IsType<BadRequestObjectResult>(await _controller.Resolve(Token, Ct));
-        Assert.Equal(400, result.StatusCode);
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _controller.Resolve(Token, Ct));
         _machines.Verify(m => m.GetByIdAsync(_machine.Id, Ct), Times.Once);
     }
 
     [Fact]
-    public async Task Resolve_MissingMachine_Returns404()
+    public async Task Resolve_MissingMachine_PropagatesNotFoundException()
     {
         SetupValidToken();
         _machines.Setup(m => m.GetByIdAsync(_machine.Id, Ct)).ReturnsAsync((Machine?)null);
-        var result = Assert.IsType<NotFoundObjectResult>(await _controller.Resolve(Token, Ct));
-        Assert.Equal(404, result.StatusCode);
+        await Assert.ThrowsAsync<NotFoundException>(() => _controller.Resolve(Token, Ct));
     }
 
     [Fact]
