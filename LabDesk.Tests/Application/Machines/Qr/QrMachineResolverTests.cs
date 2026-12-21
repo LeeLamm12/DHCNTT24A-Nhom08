@@ -13,7 +13,7 @@ public class QrMachineResolverTests
     private readonly QrTokenService _tokens = new(new ConfigurationBuilder()
         .AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["QrSettings:Secret"] = "LabDesk-Unit-Test-Secret-Only"
+            ["QrSettings:Secret"] = "LabDesk-Unit-Test-Secret-Only-QR"
         })
         .Build());
     private readonly QrMachineResolver _resolver;

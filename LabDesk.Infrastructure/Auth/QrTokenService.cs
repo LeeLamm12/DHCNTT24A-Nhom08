@@ -80,8 +80,11 @@ public class QrTokenService(IConfiguration config)
             throw new InvalidOperationException(
                 "Missing QrSettings:Secret.");
 
-        return HMACSHA256.HashData(
-            Encoding.UTF8.GetBytes(secret),
-            Encoding.UTF8.GetBytes(data));
+        var key = Encoding.UTF8.GetBytes(secret);
+        if (key.Length < QrSettings.MinimumSecretBytes)
+            throw new InvalidOperationException(
+                $"{QrSettings.SecretKey} must be at least {QrSettings.MinimumSecretBytes} UTF-8 bytes.");
+
+        return HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(data));
     }
 }
