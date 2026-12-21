@@ -16,9 +16,11 @@ public sealed class TestAuthenticationHandler(
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         var role = Request.Headers["X-Test-Role"].FirstOrDefault() ?? "Student";
+        var requestedUserId = Request.Headers["X-Test-User"].FirstOrDefault();
+        var userId = Guid.TryParse(requestedUserId, out var parsedUserId) ? parsedUserId : Guid.NewGuid();
         var identity = new ClaimsIdentity(
         [
-            new Claim("sub", Guid.NewGuid().ToString()),
+            new Claim("sub", userId.ToString()),
             new Claim("role", role)
         ], SchemeName, "sub", "role");
         var principal = new ClaimsPrincipal(identity);
