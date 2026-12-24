@@ -1,7 +1,9 @@
 using LabDesk.Application;
 using LabDesk.API.Middleware;
 using LabDesk.Infrastructure.Auth;
+using LabDesk.Infrastructure.Persistence;
 using LabDesk.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using LabDesk.API.Security;
 using LabDesk.Application.Common;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -69,6 +71,13 @@ builder.Services.AddRateLimiter(options =>
 });
 
 var app = builder.Build();
+
+if (app.Configuration.GetValue<bool>("Database:AutoMigrate"))
+{
+    using var scope = app.Services.CreateScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await dbContext.Database.MigrateAsync();
+}
 
 app.UseExceptionHandler();
 if (!app.Environment.IsDevelopment())

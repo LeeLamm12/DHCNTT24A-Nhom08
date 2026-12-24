@@ -1,11 +1,13 @@
 using LabDesk.Application.Abstractions;
+using LabDesk.Domain.Interfaces;
 using LabDesk.Infrastructure.Auth;
 using LabDesk.Infrastructure.Persistence;
+using LabDesk.Infrastructure.Persistence.Repositories;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 
 namespace LabDesk.Infrastructure;
 
@@ -14,6 +16,17 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddDbContext<AppDbContext>((serviceProvider, options) =>
+        {
+            var connectionString = serviceProvider.GetRequiredService<IConfiguration>().GetConnectionString("Default");
+            options.UseNpgsql(connectionString);
+        });
+
+        services.AddScoped<IUnitOfWork>(serviceProvider => serviceProvider.GetRequiredService<AppDbContext>());
+        services.AddScoped<ILabRepository, LabRepository>();
+        services.AddScoped<IMachineRepository, MachineRepository>();
+        services.AddScoped<ITicketRepository, TicketRepository>();
+
         services.AddSingleton<IQrTokenService, QrTokenService>();
 
         services.AddIdentityCore<AppUser>(options =>
@@ -23,7 +36,8 @@ public static class DependencyInjection
                 options.Password.RequireLowercase = true;
                 options.User.RequireUniqueEmail = true;
             })
-            .AddRoles<IdentityRole<Guid>>();
+            .AddRoles<IdentityRole<Guid>>()
+            .AddEntityFrameworkStores<AppDbContext>();
 
         services.AddScoped<IPasswordHasher<AppUser>, Argon2PasswordHasher>();
         services.AddScoped<IUserDirectory, IdentityUserDirectory>();
