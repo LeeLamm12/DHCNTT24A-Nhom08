@@ -20,6 +20,27 @@ public class Machine
 
     public static Machine Create(string code, Guid labId)
     {
+        return new Machine
+        {
+            Id = Guid.NewGuid(),
+            Code = NormalizeCode(code),
+            LabId = labId,
+            Status = MachineStatus.Active,
+            QrVersion = 1
+        };
+    }
+
+    public void Update(string code, Guid labId)
+    {
+        if (labId == Guid.Empty)
+            throw new ArgumentException("ID cannot be empty.", nameof(labId));
+
+        Code = NormalizeCode(code);
+        LabId = labId;
+    }
+
+    private static string NormalizeCode(string code)
+    {
         if (string.IsNullOrWhiteSpace(code))
             throw new ArgumentException("Machine code is required.");
 
@@ -28,14 +49,7 @@ public class Machine
         if (code.Length > 30)
             throw new ArgumentException("Machine code is too long.");
 
-        return new Machine
-        {
-            Id = Guid.NewGuid(),
-            Code = code,
-            LabId = labId,
-            Status = MachineStatus.Active,
-            QrVersion = 1
-        };
+        return code;
     }
 
     public void Retire()

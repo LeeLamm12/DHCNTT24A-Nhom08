@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using LabDesk.Application.Tickets;
 using LabDesk.Application.Auth;
 using LabDesk.Application.Labs;
+using LabDesk.Application.Machines.Handlers;
 
 namespace LabDesk.Application;
 
@@ -19,6 +20,13 @@ public static class DependencyInjection
         services.AddScoped<DeleteLabCommandHandler>();
         services.AddScoped<GetLabByIdQueryHandler>();
         services.AddScoped<ListLabsQueryHandler>();
+        services.AddScoped<CreateMachineCommandHandler>();
+        services.AddScoped<UpdateMachineCommandHandler>();
+        services.AddScoped<RetireMachineCommandHandler>();
+        services.AddScoped<DeleteMachineCommandHandler>();
+        services.AddScoped<GetMachineByIdQueryHandler>();
+        services.AddScoped<GetMachineByCodeQueryHandler>();
+        services.AddScoped<ListMachinesByLabQueryHandler>();
         services.AddScoped<CreateTicketCommandHandler>();
         services.AddScoped<ChangeTicketStatusCommandHandler>();
         services.AddScoped<ChangeTicketPriorityCommandHandler>();
