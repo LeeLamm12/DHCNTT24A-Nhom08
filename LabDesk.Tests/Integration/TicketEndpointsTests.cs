@@ -95,6 +95,7 @@ public sealed class TicketEndpointsTests
     private static WebApplicationFactory<Program> CreateFactory() =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
+            builder.UseSetting("Database:AutoSeed", "false");
             builder.UseDefaultServiceProvider(options =>
             {
                 options.ValidateOnBuild = false;
