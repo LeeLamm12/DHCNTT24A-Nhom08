@@ -41,6 +41,8 @@ public static class DependencyInjection
 
         services.AddScoped<IPasswordHasher<AppUser>, Argon2PasswordHasher>();
         services.AddScoped<IUserDirectory, IdentityUserDirectory>();
+        services.AddScoped<IIdentityService, IdentityService>();
+        services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
         services.AddOptions<JwtSettings>()
             .Bind(configuration.GetSection(JwtSettings.SectionName))
             .Validate(settings => settings.IsValid, "JwtSettings requires Issuer, Audience, a Secret of at least 32 bytes, and a positive AccessMinutes value.")
