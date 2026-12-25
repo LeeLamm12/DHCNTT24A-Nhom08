@@ -79,6 +79,12 @@ if (app.Configuration.GetValue<bool>("Database:AutoMigrate"))
     await dbContext.Database.MigrateAsync();
 }
 
+if (app.Configuration.GetValue("Database:AutoSeed", true))
+{
+    using var scope = app.Services.CreateScope();
+    await IdentitySeeder.SeedAsync(scope.ServiceProvider, app.Configuration, app.Environment.IsDevelopment());
+}
+
 app.UseExceptionHandler();
 if (!app.Environment.IsDevelopment())
 {
