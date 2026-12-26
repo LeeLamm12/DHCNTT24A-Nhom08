@@ -33,6 +33,8 @@ public static class DependencyInjection
         services.AddScoped<ChangeTicketPriorityCommandHandler>();
         services.AddScoped<GetTicketByIdQueryHandler>();
         services.AddScoped<ListTicketsQueryHandler>();
+        services.AddScoped<AddTicketCommentCommandHandler>();
+        services.AddScoped<ListTicketCommentsQueryHandler>();
         services.AddScoped<SetUserActiveCommandHandler>();
         return services;
     }
