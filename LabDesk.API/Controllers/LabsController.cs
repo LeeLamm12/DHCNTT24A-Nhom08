@@ -1,7 +1,9 @@
+using System.ComponentModel.DataAnnotations;
 using LabDesk.API.Contracts;
 using LabDesk.API.Security;
 using LabDesk.Application.Common;
 using LabDesk.Application.Labs;
+using LabDesk.Domain.Queries;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -23,10 +25,13 @@ public sealed class LabsController(
         [FromQuery] string? search,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery, EnumDataType(typeof(LabSortBy))] LabSortBy sortBy = LabSortBy.Name,
+        [FromQuery] bool descending = false,
         CancellationToken cancellationToken = default)
     {
         var result = await listHandler.HandleAsync(
-            new ListLabsQuery(search, new PageRequest(page, pageSize)), cancellationToken).ConfigureAwait(false);
+            new ListLabsQuery(search, new PageRequest(page, pageSize), sortBy, descending), cancellationToken)
+            .ConfigureAwait(false);
         return Ok(result);
     }
 

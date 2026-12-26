@@ -11,4 +11,6 @@ public sealed record TicketQueryFilter(
     bool? IsOverdue,
     string? Search,
     int Page,
-    int PageSize);
+    int PageSize,
+    TicketSortBy SortBy = TicketSortBy.CreatedAt,
+    bool Descending = true);

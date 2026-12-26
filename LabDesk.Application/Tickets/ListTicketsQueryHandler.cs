@@ -11,7 +11,9 @@ public sealed record ListTicketsQuery(
     Priority? Priority,
     bool? IsOverdue,
     string? Search,
-    PageRequest PageRequest);
+    PageRequest PageRequest,
+    TicketSortBy SortBy = TicketSortBy.CreatedAt,
+    bool Descending = true);
 
 public sealed class ListTicketsQueryHandler(ITicketRepository tickets, ICurrentUser currentUser)
 {
@@ -27,6 +29,11 @@ public sealed class ListTicketsQueryHandler(ITicketRepository tickets, ICurrentU
             _ => throw new ForbiddenException("Bạn không có quyền xem danh sách phiếu.")
         };
 
+        if (!Enum.IsDefined(query.SortBy))
+        {
+            throw new ArgumentOutOfRangeException(nameof(query), query.SortBy, "Invalid ticket sort option.");
+        }
+
         var filter = new TicketQueryFilter(
             reporterId,
             assigneeId,
@@ -36,7 +43,9 @@ public sealed class ListTicketsQueryHandler(ITicketRepository tickets, ICurrentU
             query.IsOverdue,
             query.Search?.Trim(),
             query.PageRequest.Page,
-            query.PageRequest.PageSize);
+            query.PageRequest.PageSize,
+            query.SortBy,
+            query.Descending);
 
         var (items, totalCount) = await tickets.ListAsync(filter, cancellationToken).ConfigureAwait(false);
         return new PagedResult<TicketSummaryDto>(items.Select(ticket => ticket.ToSummaryDto()).ToArray(),

@@ -1,5 +1,6 @@
 using LabDesk.Domain.Entities;
 using LabDesk.Domain.Interfaces;
+using LabDesk.Domain.Queries;
 
 namespace LabDesk.Tests.Support;
 
@@ -17,6 +18,8 @@ public sealed class InMemoryLabRepository : ILabRepository
         string? search,
         int page,
         int pageSize,
+        LabSortBy sortBy = LabSortBy.Name,
+        bool descending = false,
         CancellationToken cancellationToken = default)
     {
         IEnumerable<Lab> query = _labs;
@@ -25,7 +28,14 @@ public sealed class InMemoryLabRepository : ILabRepository
             query = query.Where(lab => lab.Name.Contains(search, StringComparison.OrdinalIgnoreCase));
         }
 
-        var results = query.OrderBy(lab => lab.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+        var results = (sortBy, descending) switch
+        {
+            (LabSortBy.Name, false) => query.OrderBy(lab => lab.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(lab => lab.Id).ToArray(),
+            (LabSortBy.Name, true) => query.OrderByDescending(lab => lab.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenByDescending(lab => lab.Id).ToArray(),
+            _ => throw new ArgumentOutOfRangeException(nameof(sortBy), sortBy, "Invalid lab sort option.")
+        };
         return Task.FromResult(((IReadOnlyList<Lab>)results.Skip((page - 1) * pageSize).Take(pageSize).ToArray(), results.Length));
     }
 
