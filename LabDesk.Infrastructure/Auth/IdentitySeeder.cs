@@ -9,6 +9,7 @@ namespace LabDesk.Infrastructure.Auth;
 
 public static class IdentitySeeder
 {
+    public const string EnableAdminConfigKey = "Seed:EnableAdmin";
     public const string AdminEmailConfigKey = "Seed:AdminEmail";
     public const string AdminPasswordConfigKey = "Seed:AdminPassword";
 
@@ -35,12 +36,15 @@ public static class IdentitySeeder
 
         await SeedRolesAsync(roleManager, cancellationToken).ConfigureAwait(false);
 
-        if (!isDevelopment)
+        var enableAdmin = isDevelopment ||
+                          (bool.TryParse(configuration[EnableAdminConfigKey], out var configuredEnableAdmin) &&
+                           configuredEnableAdmin);
+        if (!enableAdmin)
         {
             return;
         }
 
-        await SeedDevelopmentAdminAsync(userManager, configuration, logger, cancellationToken).ConfigureAwait(false);
+        await SeedAdminAsync(userManager, configuration, logger, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task SeedRolesAsync(
@@ -61,7 +65,7 @@ public static class IdentitySeeder
         }
     }
 
-    private static async Task SeedDevelopmentAdminAsync(
+    private static async Task SeedAdminAsync(
         UserManager<AppUser> userManager,
         IConfiguration configuration,
         ILogger logger,
@@ -75,7 +79,7 @@ public static class IdentitySeeder
         if (string.IsNullOrWhiteSpace(adminEmail) || string.IsNullOrWhiteSpace(adminPassword))
         {
             logger.LogWarning(
-                "Skipping sample Admin seed because configuration keys '{EmailKey}' and/or '{PasswordKey}' are missing.",
+                "Skipping Admin seed because configuration keys '{EmailKey}' and/or '{PasswordKey}' are missing.",
                 AdminEmailConfigKey,
                 AdminPasswordConfigKey);
             return;
@@ -111,14 +115,14 @@ public static class IdentitySeeder
                     $"Failed to assign '{Roles.Admin}' role to seeded user '{adminEmail}': {details}");
             }
 
-            logger.LogInformation("Seeded development Admin account '{Email}'.", adminEmail);
+            logger.LogInformation("Seeded Admin account '{Email}'.", adminEmail);
             return;
         }
 
         if (!await userManager.IsInRoleAsync(existingUser, Roles.Admin).ConfigureAwait(false))
         {
             logger.LogWarning(
-                "Skipping sample Admin seed because '{Email}' already exists without the '{Role}' role.",
+                "Skipping Admin seed because '{Email}' already exists without the '{Role}' role.",
                 adminEmail,
                 Roles.Admin);
         }
