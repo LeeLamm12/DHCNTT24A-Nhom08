@@ -97,9 +97,30 @@ public sealed class TicketRepository(AppDbContext dbContext) : ITicketRepository
 
         var totalCount = await query.CountAsync(cancellationToken).ConfigureAwait(false);
         var skip = Math.Max(0, (filter.Page - 1) * filter.PageSize);
-        var items = await query
-            .OrderByDescending(ticket => ticket.CreatedAtUtc)
-            .ThenByDescending(ticket => ticket.Id)
+        var orderedQuery = (filter.SortBy, filter.Descending) switch
+        {
+            (TicketSortBy.CreatedAt, true) => query.OrderByDescending(ticket => ticket.CreatedAtUtc)
+                .ThenByDescending(ticket => ticket.Id),
+            (TicketSortBy.CreatedAt, false) => query.OrderBy(ticket => ticket.CreatedAtUtc)
+                .ThenBy(ticket => ticket.Id),
+            (TicketSortBy.DueAt, true) => query.OrderByDescending(ticket => ticket.DueAtUtc)
+                .ThenByDescending(ticket => ticket.Id),
+            (TicketSortBy.DueAt, false) => query.OrderBy(ticket => ticket.DueAtUtc)
+                .ThenBy(ticket => ticket.Id),
+            (TicketSortBy.Priority, true) => query.OrderByDescending(ticket =>
+                    ticket.Priority == Priority.Critical ? 3 :
+                    ticket.Priority == Priority.High ? 2 :
+                    ticket.Priority == Priority.Normal ? 1 : 0)
+                .ThenByDescending(ticket => ticket.Id),
+            (TicketSortBy.Priority, false) => query.OrderBy(ticket =>
+                    ticket.Priority == Priority.Critical ? 3 :
+                    ticket.Priority == Priority.High ? 2 :
+                    ticket.Priority == Priority.Normal ? 1 : 0)
+                .ThenBy(ticket => ticket.Id),
+            _ => throw new ArgumentOutOfRangeException(nameof(filter), filter.SortBy, "Invalid ticket sort option.")
+        };
+
+        var items = await orderedQuery
             .Skip(skip)
             .Take(filter.PageSize)
             .ToListAsync(cancellationToken)

@@ -3,6 +3,7 @@ using LabDesk.Application.Common;
 using LabDesk.Application.Labs;
 using LabDesk.Domain.Entities;
 using LabDesk.Domain.Interfaces;
+using LabDesk.Domain.Queries;
 using Moq;
 
 namespace LabDesk.Tests.Application;
@@ -141,7 +142,7 @@ public sealed class LabUseCaseTests
     {
         var repository = new Mock<ILabRepository>();
         var labs = new[] { Lab.Create("Lab A", "Floor 2"), Lab.Create("Lab B", "Floor 3") };
-        repository.Setup(x => x.ListAsync("Lab", 2, 10, It.IsAny<CancellationToken>()))
+        repository.Setup(x => x.ListAsync("Lab", 2, 10, LabSortBy.Name, false, It.IsAny<CancellationToken>()))
             .ReturnsAsync(((IReadOnlyList<Lab>)labs, 12));
         var handler = new ListLabsQueryHandler(repository.Object);
 

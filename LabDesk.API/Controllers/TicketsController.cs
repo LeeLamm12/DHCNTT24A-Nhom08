@@ -1,8 +1,10 @@
+using System.ComponentModel.DataAnnotations;
 using LabDesk.API.Contracts;
 using LabDesk.API.Security;
 using LabDesk.Application.Common;
 using LabDesk.Application.Tickets;
 using LabDesk.Domain.Enums;
+using LabDesk.Domain.Queries;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -46,10 +48,13 @@ public sealed class TicketsController(
         [FromQuery] string? search,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery, EnumDataType(typeof(TicketSortBy))] TicketSortBy sortBy = TicketSortBy.CreatedAt,
+        [FromQuery] bool descending = true,
         CancellationToken cancellationToken = default)
     {
         var result = await listHandler.HandleAsync(
-            new ListTicketsQuery(status, priority, overdue, search, new PageRequest(page, pageSize)), cancellationToken)
+            new ListTicketsQuery(status, priority, overdue, search, new PageRequest(page, pageSize), sortBy, descending),
+            cancellationToken)
             .ConfigureAwait(false);
         return Ok(result);
     }

@@ -1,5 +1,6 @@
 using LabDesk.Domain.Entities;
 using LabDesk.Domain.Interfaces;
+using LabDesk.Domain.Queries;
 using Microsoft.EntityFrameworkCore;
 
 namespace LabDesk.Infrastructure.Persistence.Repositories;
@@ -21,6 +22,8 @@ public sealed class LabRepository(AppDbContext dbContext) : ILabRepository
         string? search,
         int page,
         int pageSize,
+        LabSortBy sortBy = LabSortBy.Name,
+        bool descending = false,
         CancellationToken cancellationToken = default)
     {
         var query = dbContext.Labs.AsNoTracking();
@@ -32,9 +35,14 @@ public sealed class LabRepository(AppDbContext dbContext) : ILabRepository
 
         var totalCount = await query.CountAsync(cancellationToken).ConfigureAwait(false);
         var skip = Math.Max(0, (page - 1) * pageSize);
-        var items = await query
-            .OrderBy(lab => lab.Name)
-            .ThenBy(lab => lab.Id)
+        var orderedQuery = (sortBy, descending) switch
+        {
+            (LabSortBy.Name, false) => query.OrderBy(lab => lab.Name).ThenBy(lab => lab.Id),
+            (LabSortBy.Name, true) => query.OrderByDescending(lab => lab.Name).ThenByDescending(lab => lab.Id),
+            _ => throw new ArgumentOutOfRangeException(nameof(sortBy), sortBy, "Invalid lab sort option.")
+        };
+
+        var items = await orderedQuery
             .Skip(skip)
             .Take(pageSize)
             .ToListAsync(cancellationToken)
