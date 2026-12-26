@@ -162,6 +162,29 @@ public sealed class UsersEndpointsTests
     }
 
     [Fact]
+    public async Task SetActive_LockThenUnlock_RevokesOldRefreshToken()
+    {
+        await using var host = await CreateAuthenticatedAdminHostAsync();
+        var email = "revoke-on-lock@example.com";
+        var password = IdentityApiTestHost.NewPassword();
+        var userId = await host.CreateIdentityUserAsync(email, password, "Lock Token User", Roles.Technician);
+        var tokens = await host.LoginForTokensAsync(email, password);
+
+        using var lockResponse = await host.Client.PatchAsJsonAsync(
+            $"/api/users/{userId}",
+            new UpdateUserStatusRequest { IsActive = false });
+        lockResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using var unlockResponse = await host.Client.PatchAsJsonAsync(
+            $"/api/users/{userId}",
+            new UpdateUserStatusRequest { IsActive = true });
+        unlockResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using var refreshResponse = await host.RefreshAsync(tokens.RefreshToken);
+        refreshResponse.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task SetActive_NonExistentUserId_ReturnsNotFound()
     {
         await using var host = await CreateAuthenticatedAdminHostAsync();

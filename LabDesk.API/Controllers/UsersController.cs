@@ -2,6 +2,7 @@ using LabDesk.API.Contracts;
 using LabDesk.API.Security;
 using LabDesk.Application.Abstractions;
 using LabDesk.Application.Common;
+using LabDesk.Application.Users;
 using LabDesk.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,7 +12,9 @@ namespace LabDesk.API.Controllers;
 [ApiController]
 [Route("api/users")]
 [Authorize(Policy = Policies.AdminOnly)]
-public sealed class UsersController(IUserDirectory users) : ControllerBase
+public sealed class UsersController(
+    IUserDirectory users,
+    SetUserActiveCommandHandler setUserActiveHandler) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<UserSummary>), StatusCodes.Status200OK)]
@@ -48,7 +51,9 @@ public sealed class UsersController(IUserDirectory users) : ControllerBase
         UpdateUserStatusRequest request,
         CancellationToken cancellationToken)
     {
-        var user = await users.SetActiveAsync(id, request.IsActive, cancellationToken).ConfigureAwait(false);
+        var user = await setUserActiveHandler
+            .HandleAsync(new SetUserActiveCommand(id, request.IsActive), cancellationToken)
+            .ConfigureAwait(false);
         return user is null ? NotFound() : Ok(user);
     }
 }

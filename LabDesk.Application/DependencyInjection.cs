@@ -3,6 +3,7 @@ using LabDesk.Application.Tickets;
 using LabDesk.Application.Auth;
 using LabDesk.Application.Labs;
 using LabDesk.Application.Machines.Handlers;
+using LabDesk.Application.Users;
 
 namespace LabDesk.Application;
 
@@ -32,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<ChangeTicketPriorityCommandHandler>();
         services.AddScoped<GetTicketByIdQueryHandler>();
         services.AddScoped<ListTicketsQueryHandler>();
+        services.AddScoped<SetUserActiveCommandHandler>();
         return services;
     }
 }
