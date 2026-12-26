@@ -16,7 +16,9 @@ public sealed class TicketsController(
     ChangeTicketStatusCommandHandler changeStatusHandler,
     ChangeTicketPriorityCommandHandler changePriorityHandler,
     GetTicketByIdQueryHandler getHandler,
-    ListTicketsQueryHandler listHandler) : ControllerBase
+    ListTicketsQueryHandler listHandler,
+    AddTicketCommentCommandHandler addCommentHandler,
+    ListTicketCommentsQueryHandler listCommentsHandler) : ControllerBase
 {
     [HttpPost]
     [Authorize(Policy = Policies.Reporter)]
@@ -91,5 +93,35 @@ public sealed class TicketsController(
         var ticket = await changePriorityHandler.HandleAsync(
             new ChangeTicketPriorityCommand(id, request.Priority), cancellationToken).ConfigureAwait(false);
         return Ok(ticket);
+    }
+
+    [HttpPost("{id:guid}/comments")]
+    [ProducesResponseType(typeof(TicketCommentDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<TicketCommentDto>> AddComment(
+        Guid id,
+        AddTicketCommentRequest request,
+        CancellationToken cancellationToken)
+    {
+        var comment = await addCommentHandler
+            .HandleAsync(new AddTicketCommentCommand(id, request.Content), cancellationToken)
+            .ConfigureAwait(false);
+        return StatusCode(StatusCodes.Status201Created, comment);
+    }
+
+    [HttpGet("{id:guid}/comments")]
+    [ProducesResponseType(typeof(PagedResult<TicketCommentDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PagedResult<TicketCommentDto>>> ListComments(
+        Guid id,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await listCommentsHandler
+            .HandleAsync(new ListTicketCommentsQuery(id, new PageRequest(page, pageSize)), cancellationToken)
+            .ConfigureAwait(false);
+        return Ok(result);
     }
 }

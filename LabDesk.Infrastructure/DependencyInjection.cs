@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<ILabRepository, LabRepository>();
         services.AddScoped<IMachineRepository, MachineRepository>();
         services.AddScoped<ITicketRepository, TicketRepository>();
+        services.AddScoped<ITicketCommentRepository, TicketCommentRepository>();
 
         services.AddSingleton<IQrTokenService, QrTokenService>();
 

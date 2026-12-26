@@ -39,3 +39,10 @@ public sealed class ChangeTicketPriorityRequest
     [EnumDataType(typeof(Priority))]
     public Priority Priority { get; init; }
 }
+
+public sealed class AddTicketCommentRequest
+{
+    [Required]
+    [StringLength(1000, MinimumLength = 1)]
+    public string Content { get; init; } = string.Empty;
+}
