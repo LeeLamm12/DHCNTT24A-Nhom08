@@ -28,6 +28,9 @@ services:
       QrSettings__Secret: ${QR_SECRET}
       Database__AutoMigrate: "true"
       Swagger__Enabled: "true"
+      Seed__EnableAdmin: ${SEED_ENABLE_ADMIN:-false}
+      Seed__AdminEmail: ${SEED_ADMIN_EMAIL:-}
+      Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/healthz || exit 1"]
       interval: 10s

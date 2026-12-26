@@ -106,6 +106,29 @@ public sealed class IdentitySeederTests
     }
 
     [Fact]
+    public async Task SeedAsync_NonDevelopmentWithEnableAdminTrueAndConfig_CreatesAdmin()
+    {
+        await using var host = await AuthSqliteTestHost.CreateAsync(seedRoles: false);
+        const string adminEmail = "admin@labdesk.local";
+        var adminPassword = AuthSqliteTestHost.NewPassword();
+        var configuration = BuildConfiguration(new Dictionary<string, string?>
+        {
+            [IdentitySeeder.EnableAdminConfigKey] = "true",
+            [IdentitySeeder.AdminEmailConfigKey] = adminEmail,
+            [IdentitySeeder.AdminPasswordConfigKey] = adminPassword
+        });
+
+        await IdentitySeeder.SeedAsync(host.Services, configuration, isDevelopment: false);
+
+        var roles = await host.RoleManager.Roles.AsNoTracking().Select(role => role.Name).ToListAsync();
+        roles.Should().BeEquivalentTo([Roles.Student, Roles.Lecturer, Roles.Technician, Roles.Admin]);
+        var adminUser = await host.UserManager.FindByEmailAsync(adminEmail);
+        adminUser.Should().NotBeNull();
+        (await host.UserManager.IsInRoleAsync(adminUser!, Roles.Admin)).Should().BeTrue();
+        (await host.UserManager.CheckPasswordAsync(adminUser!, adminPassword)).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task SeedAsync_ExistingNonAdminUser_IsNotPromoted()
     {
         await using var host = await AuthSqliteTestHost.CreateAsync(seedRoles: false);
