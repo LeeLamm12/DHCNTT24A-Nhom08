@@ -15,6 +15,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     private readonly object _loginGate = new();
     private Task<string>? _loginTask;
 
+    static ApiFactory()
+    {
+        Environment.SetEnvironmentVariable(
+            "JwtSettings__Secret", "test-only-jwt-secret-with-at-least-thirty-two-bytes");
+    }
+
     public ApiFactory()
     {
         Clock = new ManualClock(new DateTimeOffset(2026, 12, 10, 8, 0, 0, TimeSpan.Zero));
