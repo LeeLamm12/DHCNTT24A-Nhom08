@@ -1,4 +1,5 @@
 # LabDesk
+[![CI](https://github.com/LeeLamm12/DHCNTT24A-Nhom08/actions/workflows/ci.yml/badge.svg)](https://github.com/LeeLamm12/DHCNTT24A-Nhom08/actions/workflows/ci.yml)
 
 API báo hỏng máy phòng lab. Đồ án môn IN4211 (đề tài ĐT17), Nhóm 08.
 
@@ -55,6 +56,16 @@ docker compose up -d --build
 
 Dừng hệ thống bằng `docker compose down`.
 
+## Tài khoản mẫu
+
+| Vai trò | Cách có tài khoản |
+|---|---|
+| Admin | Email `admin@labdesk.local`, mật khẩu do bạn đặt trong `.env` |
+| Student | Tự đăng ký qua `POST /api/auth/register` |
+| Lecturer, Technician | Admin tạo qua `POST /api/users` |
+
+Image có sẵn: `ghcr.io/leelamm12/labdesk-api:latest`
+
 ## Dùng thử trên Swagger
 
 1. Gọi `POST /api/auth/register` để tạo tài khoản Student, hoặc dùng tài khoản Admin ở trên.
@@ -81,6 +92,18 @@ dotnet test -c Release
 
 - Chưa tạo được phiếu khi chạy thật vì thiếu phần cài đặt `ISlaPolicy`.
 - Bản Docker chạy HTTP trên localhost. Triển khai thật cần đặt sau reverse proxy có TLS.
+
+## Phân công
+
+| Thành viên | Phần phụ trách |
+|---|---|
+| Sơn Lê Lam (nhóm trưởng) | Khung, CI, Docker, cơ sở dữ liệu (EF Core), phiếu, xác thực, phân quyền, test |
+| Hân | Phòng máy, bảo mật đầu vào, phân trang, bình luận |
+| Kiệt | Máy, tem QR |
+| Khang | Dữ liệu mẫu, SLA, báo cáo |
+| Y | Thông báo |
+
+Đây là phân công, tiến độ xem ở [bảng Projects](https://github.com/LeeLamm12?tab=projects).
 
 ## Tài liệu
 
