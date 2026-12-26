@@ -13,7 +13,7 @@ Mức: **Đạt** (có biện pháp cho rủi ro chính), **Một phần** (còn
 | API6 | Unrestricted Access to Sensitive Business Flows | Một phần | Mở lại phiếu tối đa 2 lần; chỉ vai trò người báo được tạo phiếu | Chưa chống tạo tài khoản hoặc phiếu hàng loạt (ngoài rate limit auth) |
 | API7 | Server Side Request Forgery | Không áp dụng | API không gọi URL do người dùng cung cấp | Xét lại nếu thêm tính năng tải từ URL |
 | API8 | Security Misconfiguration | Một phần | Lỗi 500 không lộ chi tiết ngoài Development; CORS mặc định không cho origin nào; bí mật nằm trong `.env` | Chưa có security headers, HTTPS; container chạy bằng root; lỗi `ArgumentException`/`InvalidOperationException` trả nguyên thông báo |
-| API9 | Improper Inventory Management | Một phần | Route gom theo controller | Chưa có tài liệu OpenAPI/Swagger |
+| API9 | Improper Inventory Management | Đạt | Route gom theo controller; tài liệu OpenAPI v1 (`/openapi/v1.json`) và Swagger UI (`/swagger`), không có endpoint lỗi thời (deprecated); bật ở Development hoặc khi `Swagger:Enabled=true` | Bổ sung kiểm kê khi mở thêm phiên bản API |
 | API10 | Unsafe Consumption of APIs | Không áp dụng | Không dùng API bên thứ ba | |
 
 ## Ngoài Top 10, nên nêu trong báo cáo
