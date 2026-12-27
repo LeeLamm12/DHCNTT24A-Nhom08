@@ -118,6 +118,7 @@ if (app.Configuration.GetValue("Database:AutoSeed", true))
 {
     using var scope = app.Services.CreateScope();
     await IdentitySeeder.SeedAsync(scope.ServiceProvider, app.Configuration, app.Environment.IsDevelopment());
+    await DbSeeder.SeedAsync(scope.ServiceProvider, app.Configuration, app.Environment.IsDevelopment());
 }
 
 app.UseMiddleware<SecurityHeadersMiddleware>();
