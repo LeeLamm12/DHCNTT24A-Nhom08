@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace LabDesk.Infrastructure;
 
@@ -27,7 +28,10 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork>(serviceProvider => serviceProvider.GetRequiredService<AppDbContext>());
         services.AddScoped<ILabRepository, LabRepository>();
         services.AddScoped<IMachineRepository, MachineRepository>();
-        services.AddScoped<ITicketRepository, TicketRepository>();
+        services.AddScoped<TicketRepository>();
+        services.AddScoped<ITicketRepository>(serviceProvider => new LoggingTicketRepository(
+            serviceProvider.GetRequiredService<TicketRepository>(),
+            serviceProvider.GetRequiredService<ILogger<LoggingTicketRepository>>()));
         services.AddScoped<ITicketCommentRepository, TicketCommentRepository>();
 
         services.AddSingleton<IQrTokenService, QrTokenService>();
