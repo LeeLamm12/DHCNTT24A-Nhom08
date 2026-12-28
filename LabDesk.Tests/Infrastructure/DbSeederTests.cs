@@ -3,6 +3,8 @@ using LabDesk.Domain.Entities;
 using LabDesk.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace LabDesk.Tests.Infrastructure;
 
@@ -23,6 +25,7 @@ public sealed class DbSeederTests
             IsActive = true
         };
         (await host.UserManager.CreateAsync(existingAdmin, existingPassword)).Succeeded.Should().BeTrue();
+        (await host.UserManager.AddToRoleAsync(existingAdmin, Roles.Admin)).Succeeded.Should().BeTrue();
 
         var configuration = BuildConfiguration(adminEmail);
         configuration["Seed:AdminPassword"] = existingPassword;
@@ -54,6 +57,10 @@ public sealed class DbSeederTests
         overdueTicket.DueAtUtc.Should().BeBefore(DateTime.UtcNow);
         overdueTicket.IsOverdue.Should().BeTrue();
         overdueTicket.OverdueAtUtc.Should().NotBeNull();
+        (await host.DbContext.Tickets.Where(ticket => ticket.ReporterId ==
+            host.DbContext.Users.Where(user => user.Email == configuration["Seed:StudentEmail"])
+                .Select(user => user.Id).Single()).AnyAsync(ticket => ticket.Priority == LabDesk.Domain.Enums.Priority.High))
+            .Should().BeFalse();
     }
 
     [Fact]
@@ -101,6 +108,7 @@ public sealed class DbSeederTests
             IsActive = true
         };
         (await host.UserManager.CreateAsync(existingAdmin, oldPassword)).Succeeded.Should().BeTrue();
+        (await host.UserManager.AddToRoleAsync(existingAdmin, Roles.Admin)).Succeeded.Should().BeTrue();
         var configuration = BuildConfiguration(adminEmail);
         configuration["Seed:AdminPassword"] = newPassword;
 
@@ -109,6 +117,32 @@ public sealed class DbSeederTests
         (await host.UserManager.CheckPasswordAsync(existingAdmin, oldPassword)).Should().BeTrue();
         (await host.UserManager.CheckPasswordAsync(existingAdmin, newPassword)).Should().BeFalse();
         (await host.UserManager.IsInRoleAsync(existingAdmin, Roles.Admin)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task SeedAsync_ExistingAccountMissingRole_LogsWarningAndSkipsAllDemoData()
+    {
+        await using var host = await AuthSqliteTestHost.CreateAsync();
+        using var logProvider = new CapturingLoggerProvider();
+        host.Services.GetRequiredService<ILoggerFactory>().AddProvider(logProvider);
+        var email = "technician@labdesk.local";
+        var existingUser = new AppUser
+        {
+            Id = Guid.NewGuid(), UserName = email, Email = email,
+            FullName = "Existing user", IsActive = true
+        };
+        (await host.UserManager.CreateAsync(existingUser, AuthSqliteTestHost.NewPassword())).Succeeded.Should().BeTrue();
+
+        await DbSeeder.SeedAsync(host.Services, BuildConfiguration("admin@labdesk.local"), isDevelopment: true);
+
+        (await host.DbContext.Users.CountAsync()).Should().Be(1);
+        (await host.DbContext.Labs.CountAsync()).Should().Be(0);
+        (await host.DbContext.Machines.CountAsync()).Should().Be(0);
+        (await host.DbContext.Tickets.CountAsync()).Should().Be(0);
+        (await host.UserManager.IsInRoleAsync(existingUser, Roles.Technician)).Should().BeFalse();
+        logProvider.Entries.Should().Contain(entry => entry.Level == LogLevel.Warning &&
+            entry.Message.Contains(email, StringComparison.Ordinal) &&
+            entry.Message.Contains(Roles.Technician, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -154,5 +188,20 @@ public sealed class DbSeederTests
         }
 
         return new ConfigurationBuilder().AddInMemoryCollection(values).Build();
+    }
+
+    private sealed class CapturingLoggerProvider : ILoggerProvider
+    {
+        public List<(LogLevel Level, string Message)> Entries { get; } = [];
+        public ILogger CreateLogger(string categoryName) => new CapturingLogger(Entries);
+        public void Dispose() { }
+    }
+
+    private sealed class CapturingLogger(List<(LogLevel Level, string Message)> entries) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter) => entries.Add((logLevel, formatter(state, exception)));
     }
 }

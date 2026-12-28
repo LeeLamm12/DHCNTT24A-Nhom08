@@ -75,11 +75,38 @@ public static class DbSeeder
         }
 
         var userManager = services.GetRequiredService<UserManager<AppUser>>();
+        var existingAccounts = new Dictionary<string, AppUser>(StringComparer.Ordinal);
+        var accountsMissingRoles = new List<(string Email, string Role)>();
+        foreach (var account in accounts)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var existingUser = await userManager.FindByEmailAsync(account.Email).ConfigureAwait(false);
+            if (existingUser is null) continue;
+            existingAccounts.Add(account.Email, existingUser);
+            if (!await userManager.IsInRoleAsync(existingUser, account.Role).ConfigureAwait(false))
+            {
+                accountsMissingRoles.Add((account.Email, account.Role));
+            }
+        }
+
+        if (accountsMissingRoles.Count > 0)
+        {
+            foreach (var (email, role) in accountsMissingRoles)
+            {
+                logger.LogWarning(
+                    "Skipping all demo data seed because '{Email}' already exists without the '{Role}' role.",
+                    email,
+                    role);
+            }
+
+            return;
+        }
+
         var usersByRole = new Dictionary<string, AppUser>(StringComparer.Ordinal);
         foreach (var account in accounts)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var user = await userManager.FindByEmailAsync(account.Email).ConfigureAwait(false);
+            existingAccounts.TryGetValue(account.Email, out var user);
             if (user is null)
             {
                 user = new AppUser
@@ -96,7 +123,7 @@ public static class DbSeeder
                 logger.LogInformation("Created demo account for role '{Role}'.", account.Role);
             }
 
-            if (!await userManager.IsInRoleAsync(user, account.Role).ConfigureAwait(false))
+            if (!existingAccounts.ContainsKey(account.Email))
             {
                 var roleResult = await userManager.AddToRoleAsync(user, account.Role).ConfigureAwait(false);
                 EnsureSucceeded(roleResult, $"Failed to assign role '{account.Role}' to '{account.Email}'.");
@@ -186,7 +213,7 @@ public static class DbSeeder
                 machinesByCode[definition.MachineCode].Id,
                 studentId,
                 IssueCategory.Hardware,
-                definition.Overdue ? Priority.High : Priority.Normal,
+                Priority.Normal,
                 definition.Title,
                 $"Demo request {definition.Marker}. Please inspect and update the ticket.",
                 createdAtUtc,
