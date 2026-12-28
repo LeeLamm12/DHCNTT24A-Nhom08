@@ -11,6 +11,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using LabDesk.Infrastructure.Background;
 
 namespace LabDesk.Infrastructure;
 
@@ -60,6 +61,7 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddScoped<ISlaPolicy, ConfiguredSlaPolicy>();
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
+        services.AddHostedService<OverdueTicketMarker>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         return services;
     }
