@@ -22,7 +22,10 @@ public sealed class LoggingTicketRepositoryTests
         var token = new CancellationTokenSource().Token;
         var ticket = (Ticket)null!;
         var scope = TicketAccessScope.ForReporter(reporterId);
-        var filter = new TicketQueryFilter(scope, null, null, null, "private search", 2, 5);
+        var filter = new TicketQueryFilter(scope, null, null, null, "private search", 2, 5,
+            LabId: Guid.NewGuid(), MachineId: machineId,
+            CreatedAtFromUtc: DateTime.SpecifyKind(DateTime.UtcNow.AddDays(-7), DateTimeKind.Utc),
+            CreatedAtToUtc: DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Utc));
         var expectedItems = (IReadOnlyList<Ticket>)Array.Empty<Ticket>();
         var nowUtc = DateTime.UtcNow;
         var cutoffUtc = nowUtc.AddDays(-1);

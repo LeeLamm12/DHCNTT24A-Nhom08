@@ -55,6 +55,31 @@ public sealed class TicketRepository(AppDbContext dbContext) : ITicketRepository
     {
         var query = filter.AccessScope.ApplyTo(dbContext.Tickets.AsNoTracking());
 
+        if (filter.LabId is not null)
+        {
+            var labId = filter.LabId.Value;
+            var machineIds = dbContext.Machines.Where(machine => machine.LabId == labId).Select(machine => machine.Id);
+            query = query.Where(ticket => machineIds.Contains(ticket.MachineId));
+        }
+
+        if (filter.MachineId is not null)
+        {
+            var machineId = filter.MachineId.Value;
+            query = query.Where(ticket => ticket.MachineId == machineId);
+        }
+
+        if (filter.CreatedAtFromUtc is not null)
+        {
+            var fromUtc = filter.CreatedAtFromUtc.Value;
+            query = query.Where(ticket => ticket.CreatedAtUtc >= fromUtc);
+        }
+
+        if (filter.CreatedAtToUtc is not null)
+        {
+            var toUtc = filter.CreatedAtToUtc.Value;
+            query = query.Where(ticket => ticket.CreatedAtUtc < toUtc);
+        }
+
         if (filter.Status is not null)
         {
             var status = filter.Status.Value;

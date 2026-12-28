@@ -11,4 +11,8 @@ public sealed record TicketQueryFilter(
     int Page,
     int PageSize,
     TicketSortBy SortBy = TicketSortBy.CreatedAt,
-    bool Descending = true);
+    bool Descending = true,
+    Guid? LabId = null,
+    Guid? MachineId = null,
+    DateTime? CreatedAtFromUtc = null,
+    DateTime? CreatedAtToUtc = null);

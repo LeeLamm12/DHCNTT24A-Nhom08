@@ -12,7 +12,11 @@ public sealed record ListTicketsQuery(
     string? Search,
     PageRequest PageRequest,
     TicketSortBy SortBy = TicketSortBy.CreatedAt,
-    bool Descending = true);
+    bool Descending = true,
+    Guid? LabId = null,
+    Guid? MachineId = null,
+    DateTimeOffset? From = null,
+    DateTimeOffset? To = null);
 
 public sealed class ListTicketsQueryHandler(ITicketRepository tickets, ICurrentUser currentUser)
 {
@@ -30,6 +34,13 @@ public sealed class ListTicketsQueryHandler(ITicketRepository tickets, ICurrentU
             throw new ArgumentOutOfRangeException(nameof(query), query.SortBy, "Invalid ticket sort option.");
         }
 
+        var fromUtc = query.From?.UtcDateTime;
+        var toUtc = query.To?.UtcDateTime;
+        if (fromUtc is not null && toUtc is not null && fromUtc >= toUtc)
+        {
+            throw new ArgumentException("'from' phải nhỏ hơn 'to'.", nameof(query));
+        }
+
         var filter = new TicketQueryFilter(
             accessScope!,
             query.Status,
@@ -39,7 +50,11 @@ public sealed class ListTicketsQueryHandler(ITicketRepository tickets, ICurrentU
             query.PageRequest.Page,
             query.PageRequest.PageSize,
             query.SortBy,
-            query.Descending);
+            query.Descending,
+            query.LabId,
+            query.MachineId,
+            fromUtc,
+            toUtc);
 
         var (items, totalCount) = await tickets.ListAsync(filter, cancellationToken).ConfigureAwait(false);
         return new PagedResult<TicketSummaryDto>(items.Select(ticket => ticket.ToSummaryDto()).ToArray(),
