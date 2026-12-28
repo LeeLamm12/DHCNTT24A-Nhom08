@@ -3,9 +3,7 @@ using LabDesk.Domain.Enums;
 namespace LabDesk.Domain.Queries;
 
 public sealed record TicketQueryFilter(
-    Guid? ReporterId,
-    Guid? AssigneeId,
-    bool IncludeNewUnassigned,
+    TicketAccessScope AccessScope,
     TicketStatus? Status,
     Priority? Priority,
     bool? IsOverdue,

@@ -14,6 +14,9 @@ public sealed class LoggingTicketRepository(
     public Task<Ticket?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         ExecuteAsync(nameof(GetByIdAsync), () => repository.GetByIdAsync(id, cancellationToken));
 
+    public Task<Ticket?> GetByIdAsync(Guid id, TicketAccessScope accessScope, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(nameof(GetByIdAsync), () => repository.GetByIdAsync(id, accessScope, cancellationToken));
+
     public void Add(Ticket ticket) => Execute(nameof(Add), () => repository.Add(ticket));
 
     public Task<int> CountOpenByReporterAsync(Guid reporterId, CancellationToken cancellationToken = default) =>

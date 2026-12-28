@@ -12,6 +12,9 @@ public sealed class InMemoryTicketRepository : ITicketRepository
     public Task<Ticket?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult(_tickets.FirstOrDefault(ticket => ticket.Id == id));
 
+    public Task<Ticket?> GetByIdAsync(Guid id, TicketAccessScope accessScope, CancellationToken cancellationToken = default) =>
+        Task.FromResult(accessScope.ApplyTo(_tickets.AsQueryable()).FirstOrDefault(ticket => ticket.Id == id));
+
     public void Add(Ticket ticket) => _tickets.Add(ticket);
 
     public Task<int> CountOpenByReporterAsync(Guid reporterId, CancellationToken cancellationToken = default) =>
@@ -24,16 +27,7 @@ public sealed class InMemoryTicketRepository : ITicketRepository
         TicketQueryFilter filter,
         CancellationToken cancellationToken = default)
     {
-        IEnumerable<Ticket> query = _tickets;
-        if (filter.ReporterId is not null)
-        {
-            query = query.Where(ticket => ticket.ReporterId == filter.ReporterId);
-        }
-        else if (filter.AssigneeId is not null || filter.IncludeNewUnassigned)
-        {
-            query = query.Where(ticket => ticket.AssigneeId == filter.AssigneeId ||
-                (filter.IncludeNewUnassigned && ticket.Status == TicketStatus.New && ticket.AssigneeId is null));
-        }
+        IEnumerable<Ticket> query = filter.AccessScope.ApplyTo(_tickets.AsQueryable());
 
         if (filter.Status is not null) query = query.Where(ticket => ticket.Status == filter.Status);
         if (filter.Priority is not null) query = query.Where(ticket => ticket.Priority == filter.Priority);

@@ -20,6 +20,14 @@ public sealed class TicketRepository(AppDbContext dbContext) : ITicketRepository
             .Include(ticket => ticket.History.OrderBy(history => history.OccurredAtUtc))
             .FirstOrDefaultAsync(ticket => ticket.Id == id, cancellationToken);
 
+    public Task<Ticket?> GetByIdAsync(
+        Guid id,
+        TicketAccessScope accessScope,
+        CancellationToken cancellationToken = default) =>
+        accessScope.ApplyTo(dbContext.Tickets)
+            .Include(ticket => ticket.History.OrderBy(history => history.OccurredAtUtc))
+            .FirstOrDefaultAsync(ticket => ticket.Id == id, cancellationToken);
+
     public void Add(Ticket ticket) => dbContext.Tickets.Add(ticket);
 
     public Task<int> CountOpenByReporterAsync(Guid reporterId, CancellationToken cancellationToken = default) =>
@@ -45,29 +53,7 @@ public sealed class TicketRepository(AppDbContext dbContext) : ITicketRepository
         TicketQueryFilter filter,
         CancellationToken cancellationToken = default)
     {
-        var query = dbContext.Tickets.AsNoTracking();
-
-        if (filter.ReporterId is not null)
-        {
-            var reporterId = filter.ReporterId.Value;
-            query = query.Where(ticket => ticket.ReporterId == reporterId);
-        }
-        else if (filter.AssigneeId is not null && filter.IncludeNewUnassigned)
-        {
-            var assigneeId = filter.AssigneeId.Value;
-            query = query.Where(ticket =>
-                ticket.AssigneeId == assigneeId ||
-                (ticket.Status == TicketStatus.New && ticket.AssigneeId == null));
-        }
-        else if (filter.AssigneeId is not null)
-        {
-            var assigneeId = filter.AssigneeId.Value;
-            query = query.Where(ticket => ticket.AssigneeId == assigneeId);
-        }
-        else if (filter.IncludeNewUnassigned)
-        {
-            query = query.Where(ticket => ticket.Status == TicketStatus.New && ticket.AssigneeId == null);
-        }
+        var query = filter.AccessScope.ApplyTo(dbContext.Tickets.AsNoTracking());
 
         if (filter.Status is not null)
         {

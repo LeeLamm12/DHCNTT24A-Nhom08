@@ -21,12 +21,14 @@ public sealed class LoggingTicketRepositoryTests
         var reporterId = Guid.NewGuid();
         var token = new CancellationTokenSource().Token;
         var ticket = (Ticket)null!;
-        var filter = new TicketQueryFilter(reporterId, null, false, null, null, null, "private search", 2, 5);
+        var scope = TicketAccessScope.ForReporter(reporterId);
+        var filter = new TicketQueryFilter(scope, null, null, null, "private search", 2, 5);
         var expectedItems = (IReadOnlyList<Ticket>)Array.Empty<Ticket>();
         var nowUtc = DateTime.UtcNow;
         var cutoffUtc = nowUtc.AddDays(-1);
 
         inner.Setup(repo => repo.GetByIdAsync(id, token)).ReturnsAsync(ticket);
+        inner.Setup(repo => repo.GetByIdAsync(id, scope, token)).ReturnsAsync(ticket);
         inner.Setup(repo => repo.Add(ticket));
         inner.Setup(repo => repo.CountOpenByReporterAsync(reporterId, token)).ReturnsAsync(3);
         inner.Setup(repo => repo.ExistsOpenAsync(machineId, IssueCategory.Hardware, token)).ReturnsAsync(true);
@@ -36,6 +38,7 @@ public sealed class LoggingTicketRepositoryTests
         inner.Setup(repo => repo.GetResolvedBeforeAsync(cutoffUtc, token)).ReturnsAsync(expectedItems);
 
         (await repository.GetByIdAsync(id, token)).Should().BeSameAs(ticket);
+        (await repository.GetByIdAsync(id, scope, token)).Should().BeSameAs(ticket);
         repository.Add(ticket);
         (await repository.CountOpenByReporterAsync(reporterId, token)).Should().Be(3);
         (await repository.ExistsOpenAsync(machineId, IssueCategory.Hardware, token)).Should().BeTrue();
