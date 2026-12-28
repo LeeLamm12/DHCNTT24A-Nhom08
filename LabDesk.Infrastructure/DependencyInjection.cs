@@ -1,8 +1,10 @@
 using LabDesk.Application.Abstractions;
+using LabDesk.Application.Tickets;
 using LabDesk.Domain.Interfaces;
 using LabDesk.Infrastructure.Auth;
 using LabDesk.Infrastructure.Persistence;
 using LabDesk.Infrastructure.Persistence.Repositories;
+using LabDesk.Infrastructure.Sla;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -48,6 +50,11 @@ public static class DependencyInjection
             .Bind(configuration.GetSection(JwtSettings.SectionName))
             .Validate(settings => settings.IsValid, "JwtSettings requires Issuer, Audience, a Secret of at least 32 bytes, and a positive AccessMinutes value.")
             .ValidateOnStart();
+        services.AddOptions<SlaOptions>()
+            .Bind(configuration.GetSection(SlaOptions.SectionName))
+            .Validate(settings => settings.IsValid, "Sla requires positive CriticalHours, HighHours, NormalHours, and LowHours values.")
+            .ValidateOnStart();
+        services.AddScoped<ISlaPolicy, ConfiguredSlaPolicy>();
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         return services;
