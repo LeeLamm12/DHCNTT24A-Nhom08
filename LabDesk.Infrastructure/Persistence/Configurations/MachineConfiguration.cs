@@ -8,6 +8,7 @@ public sealed class MachineConfiguration : IEntityTypeConfiguration<Machine>
 {
     public void Configure(EntityTypeBuilder<Machine> builder)
     {
+        builder.ToTable("machines");
         builder.HasKey(machine => machine.Id);
         builder.Property(machine => machine.Id).ValueGeneratedNever();
         builder.Property(machine => machine.Code).IsRequired().HasMaxLength(30);

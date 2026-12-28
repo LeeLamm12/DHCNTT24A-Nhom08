@@ -8,6 +8,7 @@ public sealed class TicketConfiguration : IEntityTypeConfiguration<Ticket>
 {
     public void Configure(EntityTypeBuilder<Ticket> builder)
     {
+        builder.ToTable("tickets");
         builder.HasKey(ticket => ticket.Id);
         builder.Property(ticket => ticket.Id).ValueGeneratedNever();
         builder.Property(ticket => ticket.Code).IsRequired().HasMaxLength(30);
@@ -43,6 +44,10 @@ public sealed class TicketConfiguration : IEntityTypeConfiguration<Ticket>
 
         builder.HasIndex(ticket => ticket.Code).IsUnique();
         builder.HasIndex(ticket => ticket.Status);
+        builder.HasIndex(ticket => new { ticket.Status, ticket.DueAtUtc });
+        builder.HasIndex(ticket => new { ticket.MachineId, ticket.Category })
+            .IsUnique()
+            .HasFilter("\"Status\" IN ('New', 'Assigned', 'InProgress')");
         builder.HasIndex(ticket => ticket.ReporterId);
         builder.HasIndex(ticket => ticket.AssigneeId);
         builder.HasIndex(ticket => ticket.MachineId);

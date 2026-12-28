@@ -49,6 +49,8 @@ Sau đó chạy:
 docker compose up -d --build
 ```
 
+`docker-compose.yml` dành cho môi trường local/demo. Compose đặt `Database__AutoMigrate=true`, nên API tự chạy migration đang chờ khi khởi động. Không dùng nguyên cấu hình này cho production. Ở production, đặt `Database__AutoMigrate=false` và chạy migration riêng theo quy trình triển khai có kiểm soát.
+
 - Swagger: http://localhost:8080/swagger
 - Kiểm tra trạng thái: http://localhost:8080/healthz
 
