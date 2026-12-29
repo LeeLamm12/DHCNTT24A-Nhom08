@@ -66,6 +66,8 @@ Dừng hệ thống bằng `docker compose down`.
 | Student | Tự đăng ký qua `POST /api/auth/register` |
 | Lecturer, Technician | Admin tạo qua `POST /api/users` |
 
+Muốn có sẵn phòng, máy và phiếu mẫu, đặt `SEED_ENABLE_DEMO_DATA=true` trong `.env`, rồi điền `SEED_ADMIN_PASSWORD`, `SEED_TECHNICIAN_PASSWORD`, `SEED_LECTURER_PASSWORD` và `SEED_STUDENT_PASSWORD`. Thiếu một mật khẩu thì toàn bộ dữ liệu mẫu bị bỏ qua.
+
 Image có sẵn: `ghcr.io/leelamm12/labdesk-api:latest`
 
 ## Dùng thử trên Swagger
@@ -92,7 +94,6 @@ dotnet test -c Release
 
 ## Hạn chế hiện tại
 
-- Chưa tạo được phiếu khi chạy thật vì thiếu phần cài đặt `ISlaPolicy`.
 - Bản Docker chạy HTTP trên localhost. Triển khai thật cần đặt sau reverse proxy có TLS.
 
 ## Phân công
