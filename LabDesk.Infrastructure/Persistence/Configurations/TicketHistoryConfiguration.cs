@@ -8,6 +8,7 @@ public sealed class TicketHistoryConfiguration : IEntityTypeConfiguration<Ticket
 {
     public void Configure(EntityTypeBuilder<TicketHistory> builder)
     {
+        builder.ToTable("ticket_histories");
         builder.HasKey(history => history.Id);
         builder.Property(history => history.Id).ValueGeneratedNever();
         builder.Property(history => history.TicketId).IsRequired();

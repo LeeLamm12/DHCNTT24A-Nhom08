@@ -42,7 +42,7 @@ namespace LabDesk.Infrastructure.Persistence.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("Labs");
+                    b.ToTable("labs", (string)null);
                 });
 
             modelBuilder.Entity("LabDesk.Domain.Entities.Machine", b =>
@@ -73,7 +73,7 @@ namespace LabDesk.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("LabId");
 
-                    b.ToTable("Machines");
+                    b.ToTable("machines", (string)null);
                 });
 
             modelBuilder.Entity("LabDesk.Domain.Entities.Ticket", b =>
@@ -150,7 +150,13 @@ namespace LabDesk.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Status");
 
-                    b.ToTable("Tickets");
+                    b.HasIndex("MachineId", "Category")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN ('New', 'Assigned', 'InProgress')");
+
+                    b.HasIndex("Status", "DueAtUtc");
+
+                    b.ToTable("tickets", (string)null);
                 });
 
             modelBuilder.Entity("LabDesk.Domain.Entities.TicketComment", b =>
@@ -210,7 +216,7 @@ namespace LabDesk.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TicketId");
 
-                    b.ToTable("TicketHistories");
+                    b.ToTable("ticket_histories", (string)null);
                 });
 
             modelBuilder.Entity("LabDesk.Infrastructure.Persistence.AppUser", b =>
@@ -321,7 +327,7 @@ namespace LabDesk.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("RefreshTokens");
+                    b.ToTable("refresh_tokens", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>

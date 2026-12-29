@@ -8,6 +8,7 @@ public sealed class LabConfiguration : IEntityTypeConfiguration<Lab>
 {
     public void Configure(EntityTypeBuilder<Lab> builder)
     {
+        builder.ToTable("labs");
         builder.HasKey(lab => lab.Id);
         builder.Property(lab => lab.Id).ValueGeneratedNever();
         builder.Property(lab => lab.Name).IsRequired().HasMaxLength(100);
