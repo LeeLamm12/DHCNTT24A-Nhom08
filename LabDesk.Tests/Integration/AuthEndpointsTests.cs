@@ -3,10 +3,13 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using FluentAssertions;
 using LabDesk.API.Contracts;
+using LabDesk.Application.Auth;
+using LabDesk.Application.Common;
 using LabDesk.Domain.Entities;
 using LabDesk.Infrastructure.Persistence;
 using LabDesk.Tests.Support;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LabDesk.Tests.Integration;
@@ -51,6 +54,26 @@ public sealed class AuthEndpointsTests
         using var second = await host.RegisterAsync(email, IdentityApiTestHost.NewPassword(), "Second User");
 
         second.StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+
+    [Fact]
+    public async Task RegisterHandler_EmailOfExistingAdmin_RejectsAndDoesNotChangeAdminRole()
+    {
+        await using var host = await IdentityApiTestHost.CreateAsync();
+        const string email = "existing-admin@example.com";
+        await host.CreateIdentityUserAsync(email, IdentityApiTestHost.NewPassword(), "Existing Admin", Roles.Admin);
+
+        using var registrationScope = host.Services.CreateScope();
+        var handler = registrationScope.ServiceProvider.GetRequiredService<RegisterCommandHandler>();
+        var act = () => handler.HandleAsync(new RegisterCommand(
+            email, IdentityApiTestHost.NewPassword(), "Attacker"));
+        await act.Should().ThrowAsync<ConflictException>();
+        using var verifyScope = host.Services.CreateScope();
+        var verifier = verifyScope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        (await verifier.Users.CountAsync(user => user.Email == email)).Should().Be(1);
+        var existing = await verifier.FindByEmailAsync(email);
+        existing.Should().NotBeNull();
+        (await verifier.IsInRoleAsync(existing!, Roles.Admin)).Should().BeTrue();
     }
 
     [Fact]

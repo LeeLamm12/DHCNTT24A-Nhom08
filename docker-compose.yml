@@ -31,6 +31,13 @@ services:
       Seed__EnableAdmin: ${SEED_ENABLE_ADMIN:-false}
       Seed__AdminEmail: ${SEED_ADMIN_EMAIL:-}
       Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:-}
+      Seed__EnableDemoData: ${SEED_ENABLE_DEMO_DATA:-false}
+      Seed__TechnicianEmail: ${SEED_TECHNICIAN_EMAIL:-technician@labdesk.local}
+      Seed__TechnicianPassword: ${SEED_TECHNICIAN_PASSWORD:-}
+      Seed__LecturerEmail: ${SEED_LECTURER_EMAIL:-lecturer@labdesk.local}
+      Seed__LecturerPassword: ${SEED_LECTURER_PASSWORD:-}
+      Seed__StudentEmail: ${SEED_STUDENT_EMAIL:-student@labdesk.local}
+      Seed__StudentPassword: ${SEED_STUDENT_PASSWORD:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/healthz || exit 1"]
       interval: 10s
