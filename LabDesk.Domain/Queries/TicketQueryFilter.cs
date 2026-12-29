@@ -3,9 +3,7 @@ using LabDesk.Domain.Enums;
 namespace LabDesk.Domain.Queries;
 
 public sealed record TicketQueryFilter(
-    Guid? ReporterId,
-    Guid? AssigneeId,
-    bool IncludeNewUnassigned,
+    TicketAccessScope AccessScope,
     TicketStatus? Status,
     Priority? Priority,
     bool? IsOverdue,
@@ -13,4 +11,8 @@ public sealed record TicketQueryFilter(
     int Page,
     int PageSize,
     TicketSortBy SortBy = TicketSortBy.CreatedAt,
-    bool Descending = true);
+    bool Descending = true,
+    Guid? LabId = null,
+    Guid? MachineId = null,
+    DateTime? CreatedAtFromUtc = null,
+    DateTime? CreatedAtToUtc = null);

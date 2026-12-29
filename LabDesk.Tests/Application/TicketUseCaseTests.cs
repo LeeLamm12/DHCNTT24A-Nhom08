@@ -188,7 +188,7 @@ public sealed class TicketUseCaseTests
         var f = new Fixture();
         f.User.Role = Roles.Student;
         var ticket = f.CreateTicket(f.User.UserId);
-        var filter = new TicketQueryFilter(f.User.UserId, null, false, null, null, null, null, 1, 20);
+        var filter = new TicketQueryFilter(TicketAccessScope.ForReporter(f.User.UserId), null, null, null, null, 1, 20);
         f.Tickets.Setup(x => x.ListAsync(filter, It.IsAny<CancellationToken>()))
             .ReturnsAsync(((IReadOnlyList<Ticket>)[ticket], 1));
 
@@ -197,6 +197,41 @@ public sealed class TicketUseCaseTests
 
         result.Items.Should().ContainSingle().Which.ReporterId.Should().Be(f.User.UserId);
         f.Tickets.Verify(x => x.ListAsync(filter, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ListTickets_MapsFiltersToUtcAndPreservesAccessScope()
+    {
+        var f = new Fixture();
+        f.User.Role = Roles.Technician;
+        var labId = Guid.NewGuid();
+        var machineId = Guid.NewGuid();
+        var from = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.FromHours(7));
+        var to = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.FromHours(7));
+        TicketAccessScope.TryCreateForUser(f.User.Role, f.User.UserId, out var scope).Should().BeTrue();
+        var expected = new TicketQueryFilter(scope!, null, null, null, null, 1, 20,
+            LabId: labId, MachineId: machineId, CreatedAtFromUtc: from.UtcDateTime, CreatedAtToUtc: to.UtcDateTime);
+        f.Tickets.Setup(x => x.ListAsync(expected, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(((IReadOnlyList<Ticket>)Array.Empty<Ticket>(), 0));
+
+        await new ListTicketsQueryHandler(f.Tickets.Object, f.User).HandleAsync(
+            new ListTicketsQuery(null, null, null, null, new PageRequest(), LabId: labId, MachineId: machineId, From: from, To: to));
+
+        f.Tickets.Verify(x => x.ListAsync(expected, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ListTickets_InvalidTimeRange_ThrowsArgumentException()
+    {
+        var f = new Fixture();
+        var from = new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero);
+        var to = from;
+
+        var act = () => new ListTicketsQueryHandler(f.Tickets.Object, f.User).HandleAsync(
+            new ListTicketsQuery(null, null, null, null, new PageRequest(), From: from, To: to));
+
+        await act.Should().ThrowAsync<ArgumentException>();
+        f.Tickets.Verify(x => x.ListAsync(It.IsAny<TicketQueryFilter>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -228,6 +263,27 @@ public sealed class TicketUseCaseTests
             .HandleAsync(new GetTicketByIdQuery(ticket.Id));
 
         await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    [Theory]
+    [InlineData(Roles.Student)]
+    [InlineData(Roles.Lecturer)]
+    [InlineData(Roles.Technician)]
+    [InlineData(Roles.Admin)]
+    public async Task GetTicketById_PassesRoleDerivedScopeToRepository(string role)
+    {
+        var f = new Fixture();
+        f.User.Role = role;
+        var ticket = f.CreateTicket(Guid.NewGuid());
+        TicketAccessScope.TryCreateForUser(role, f.User.UserId, out var expectedScope).Should().BeTrue();
+        f.Tickets.Setup(x => x.GetByIdAsync(ticket.Id, expectedScope!, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ticket);
+
+        var result = await new GetTicketByIdQueryHandler(f.Tickets.Object, f.User)
+            .HandleAsync(new GetTicketByIdQuery(ticket.Id));
+
+        result.Id.Should().Be(ticket.Id);
+        f.Tickets.Verify(x => x.GetByIdAsync(ticket.Id, expectedScope!, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     private sealed class Fixture

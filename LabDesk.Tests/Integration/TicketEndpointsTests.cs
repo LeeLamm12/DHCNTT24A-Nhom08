@@ -71,6 +71,17 @@ public sealed class TicketEndpointsTests
     }
 
     [Fact]
+    public async Task GetById_MissingTicket_ReturnsNotFound()
+    {
+        using var factory = CreateFactory();
+        using var client = CreateClient(factory, "Student", Guid.NewGuid());
+
+        using var response = await client.GetAsync($"/api/tickets/{Guid.NewGuid()}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task ChangePriority_Reporter_ReturnsForbidden()
     {
         using var factory = CreateFactory();

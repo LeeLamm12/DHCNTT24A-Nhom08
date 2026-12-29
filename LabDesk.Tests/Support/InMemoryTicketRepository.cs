@@ -8,9 +8,15 @@ namespace LabDesk.Tests.Support;
 public sealed class InMemoryTicketRepository : ITicketRepository
 {
     private readonly List<Ticket> _tickets = [];
+    private readonly Dictionary<Guid, Guid> _machineLabs = [];
+
+    public void SetMachineLab(Guid machineId, Guid labId) => _machineLabs[machineId] = labId;
 
     public Task<Ticket?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult(_tickets.FirstOrDefault(ticket => ticket.Id == id));
+
+    public Task<Ticket?> GetByIdAsync(Guid id, TicketAccessScope accessScope, CancellationToken cancellationToken = default) =>
+        Task.FromResult(accessScope.ApplyTo(_tickets.AsQueryable()).FirstOrDefault(ticket => ticket.Id == id));
 
     public void Add(Ticket ticket) => _tickets.Add(ticket);
 
@@ -24,16 +30,16 @@ public sealed class InMemoryTicketRepository : ITicketRepository
         TicketQueryFilter filter,
         CancellationToken cancellationToken = default)
     {
-        IEnumerable<Ticket> query = _tickets;
-        if (filter.ReporterId is not null)
+        IEnumerable<Ticket> query = filter.AccessScope.ApplyTo(_tickets.AsQueryable());
+
+        if (filter.LabId is not null)
         {
-            query = query.Where(ticket => ticket.ReporterId == filter.ReporterId);
+            var machineIds = _machineLabs.Where(pair => pair.Value == filter.LabId).Select(pair => pair.Key).ToHashSet();
+            query = query.Where(ticket => machineIds.Contains(ticket.MachineId));
         }
-        else if (filter.AssigneeId is not null || filter.IncludeNewUnassigned)
-        {
-            query = query.Where(ticket => ticket.AssigneeId == filter.AssigneeId ||
-                (filter.IncludeNewUnassigned && ticket.Status == TicketStatus.New && ticket.AssigneeId is null));
-        }
+        if (filter.MachineId is not null) query = query.Where(ticket => ticket.MachineId == filter.MachineId);
+        if (filter.CreatedAtFromUtc is not null) query = query.Where(ticket => ticket.CreatedAtUtc >= filter.CreatedAtFromUtc);
+        if (filter.CreatedAtToUtc is not null) query = query.Where(ticket => ticket.CreatedAtUtc < filter.CreatedAtToUtc);
 
         if (filter.Status is not null) query = query.Where(ticket => ticket.Status == filter.Status);
         if (filter.Priority is not null) query = query.Where(ticket => ticket.Priority == filter.Priority);

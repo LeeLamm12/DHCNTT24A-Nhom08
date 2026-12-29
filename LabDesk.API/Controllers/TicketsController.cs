@@ -50,10 +50,15 @@ public sealed class TicketsController(
         [FromQuery] int pageSize = 20,
         [FromQuery, EnumDataType(typeof(TicketSortBy))] TicketSortBy sortBy = TicketSortBy.CreatedAt,
         [FromQuery] bool descending = true,
+        [FromQuery] Guid? labId = null,
+        [FromQuery] Guid? machineId = null,
+        [FromQuery] DateTimeOffset? from = null,
+        [FromQuery] DateTimeOffset? to = null,
         CancellationToken cancellationToken = default)
     {
         var result = await listHandler.HandleAsync(
-            new ListTicketsQuery(status, priority, overdue, search, new PageRequest(page, pageSize), sortBy, descending),
+            new ListTicketsQuery(status, priority, overdue, search, new PageRequest(page, pageSize), sortBy, descending,
+                labId, machineId, from, to),
             cancellationToken)
             .ConfigureAwait(false);
         return Ok(result);

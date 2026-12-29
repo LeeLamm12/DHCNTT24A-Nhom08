@@ -20,6 +20,14 @@ public sealed class TicketRepository(AppDbContext dbContext) : ITicketRepository
             .Include(ticket => ticket.History.OrderBy(history => history.OccurredAtUtc))
             .FirstOrDefaultAsync(ticket => ticket.Id == id, cancellationToken);
 
+    public Task<Ticket?> GetByIdAsync(
+        Guid id,
+        TicketAccessScope accessScope,
+        CancellationToken cancellationToken = default) =>
+        accessScope.ApplyTo(dbContext.Tickets)
+            .Include(ticket => ticket.History.OrderBy(history => history.OccurredAtUtc))
+            .FirstOrDefaultAsync(ticket => ticket.Id == id, cancellationToken);
+
     public void Add(Ticket ticket) => dbContext.Tickets.Add(ticket);
 
     public Task<int> CountOpenByReporterAsync(Guid reporterId, CancellationToken cancellationToken = default) =>
@@ -45,28 +53,31 @@ public sealed class TicketRepository(AppDbContext dbContext) : ITicketRepository
         TicketQueryFilter filter,
         CancellationToken cancellationToken = default)
     {
-        var query = dbContext.Tickets.AsNoTracking();
+        var query = filter.AccessScope.ApplyTo(dbContext.Tickets.AsNoTracking());
 
-        if (filter.ReporterId is not null)
+        if (filter.LabId is not null)
         {
-            var reporterId = filter.ReporterId.Value;
-            query = query.Where(ticket => ticket.ReporterId == reporterId);
+            var labId = filter.LabId.Value;
+            var machineIds = dbContext.Machines.Where(machine => machine.LabId == labId).Select(machine => machine.Id);
+            query = query.Where(ticket => machineIds.Contains(ticket.MachineId));
         }
-        else if (filter.AssigneeId is not null && filter.IncludeNewUnassigned)
+
+        if (filter.MachineId is not null)
         {
-            var assigneeId = filter.AssigneeId.Value;
-            query = query.Where(ticket =>
-                ticket.AssigneeId == assigneeId ||
-                (ticket.Status == TicketStatus.New && ticket.AssigneeId == null));
+            var machineId = filter.MachineId.Value;
+            query = query.Where(ticket => ticket.MachineId == machineId);
         }
-        else if (filter.AssigneeId is not null)
+
+        if (filter.CreatedAtFromUtc is not null)
         {
-            var assigneeId = filter.AssigneeId.Value;
-            query = query.Where(ticket => ticket.AssigneeId == assigneeId);
+            var fromUtc = filter.CreatedAtFromUtc.Value;
+            query = query.Where(ticket => ticket.CreatedAtUtc >= fromUtc);
         }
-        else if (filter.IncludeNewUnassigned)
+
+        if (filter.CreatedAtToUtc is not null)
         {
-            query = query.Where(ticket => ticket.Status == TicketStatus.New && ticket.AssigneeId == null);
+            var toUtc = filter.CreatedAtToUtc.Value;
+            query = query.Where(ticket => ticket.CreatedAtUtc < toUtc);
         }
 
         if (filter.Status is not null)
