@@ -1,5 +1,7 @@
+using System.Data.Common;
 using LabDesk.Application.Abstractions;
 using LabDesk.Application.Tickets;
+using LabDesk.Application.Reports;
 using LabDesk.Domain.Interfaces;
 using LabDesk.Infrastructure.Auth;
 using LabDesk.Infrastructure.Persistence;
@@ -11,6 +13,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Npgsql;
+using LabDesk.Infrastructure.Reports;
 
 namespace LabDesk.Infrastructure;
 
@@ -33,6 +37,18 @@ public static class DependencyInjection
             serviceProvider.GetRequiredService<TicketRepository>(),
             serviceProvider.GetRequiredService<ILogger<LoggingTicketRepository>>()));
         services.AddScoped<ITicketCommentRepository, TicketCommentRepository>();
+        services.AddScoped<ITicketReportQuery>(serviceProvider =>
+            new DapperTicketReportQuery(_ =>
+            {
+                var connectionString = serviceProvider.GetRequiredService<IConfiguration>()
+                    .GetConnectionString("Default");
+                if (string.IsNullOrWhiteSpace(connectionString))
+                {
+                    throw new InvalidOperationException("ConnectionStrings:Default is required for ticket reports.");
+                }
+
+                return ValueTask.FromResult<DbConnection>(new NpgsqlConnection(connectionString));
+            }));
 
         services.AddSingleton<IQrTokenService, QrTokenService>();
 
