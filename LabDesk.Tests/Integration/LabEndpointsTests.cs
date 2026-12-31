@@ -25,6 +25,7 @@ public sealed class LabEndpointsTests
     {
         return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
+            TestHostLogging.DisableProviders(builder);
             builder.UseSetting("Database:AutoSeed", "false");
             builder.UseDefaultServiceProvider(options =>
             {

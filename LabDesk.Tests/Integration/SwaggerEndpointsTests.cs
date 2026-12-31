@@ -83,6 +83,7 @@ public sealed class SwaggerEndpointsTests
     private static WebApplicationFactory<Program> CreateFactory(string environment, bool? swaggerEnabled) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
+            TestHostLogging.DisableProviders(builder);
             builder.UseEnvironment(environment);
             builder.UseSetting("Database:AutoSeed", "false");
             builder.UseSetting("Database:AutoMigrate", "false");
