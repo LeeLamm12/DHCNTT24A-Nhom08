@@ -11,4 +11,6 @@ public sealed class CreateMachineRequest
         get;
         init => field = value?.Trim() ?? string.Empty;
     } = string.Empty;
+
+    public Guid LabId { get; init; }
 }

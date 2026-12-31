@@ -12,11 +12,14 @@ namespace LabDesk.Tests.API.Controllers;
 public class MachinesControllerTests
 {
     private readonly Mock<IMachineRepository> _repository = new(MockBehavior.Strict);
+    private readonly Mock<ILabRepository> _labs = new(MockBehavior.Strict);
+    private readonly Mock<IUnitOfWork> _unitOfWork = new(MockBehavior.Strict);
     private readonly MachinesController _controller;
 
     public MachinesControllerTests()
     {
         _controller = new MachinesController(
+            new CreateMachineCommandHandler(_repository.Object, _labs.Object, _unitOfWork.Object),
             new GetMachineByIdQueryHandler(_repository.Object),
             new ListMachinesByLabQueryHandler(_repository.Object));
     }
