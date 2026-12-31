@@ -97,43 +97,41 @@ Policy được đăng ký scoped qua DI. Khi tạo ticket, `CreateTicketCommand
 
 `Ticket.MarkOverdue(nowUtc)` chỉ đổi trạng thái đánh dấu nếu ticket đang mở, chưa được đánh dấu và `nowUtc > DueAtUtc`. Khi thành công, method đặt `IsOverdue = true`, lưu `OverdueAtUtc = nowUtc` và trả `true`. Ticket không mở, đã overdue hoặc chưa qua hạn trả `false`; gọi lặp không ghi đè thời điểm đánh dấu ban đầu.
 
-### 3.2 Tìm ứng viên và giới hạn triển khai
+### 3.2 Luồng tự động trên main
 
-`TicketRepository.GetOverdueCandidatesAsync(nowUtc)` truy vấn các ticket có trạng thái `New`, `Assigned` hoặc `InProgress`, `IsOverdue == false`, và `DueAtUtc < nowUtc`. Kết quả sắp theo hạn rồi ID. Đây là truy vấn **tìm ứng viên**, không tự gọi `MarkOverdue` và không tự lưu thay đổi.
+`OverdueTicketMarker` là `BackgroundService` đăng ký bằng `AddHostedService`. Nó chờ `PeriodicTimer` có chu kỳ một phút; timer nhận `TimeProvider`. Mỗi tick, marker tạo `AsyncServiceScope` qua `IServiceScopeFactory`, resolve `MarkOverdueTicketsCommandHandler` rồi gọi handler. Lỗi trong lượt quét được ghi log; cancellation khi host dừng được xử lý để thoát vòng lặp.
 
-Trong source hiện tại không tìm thấy lớp `OverdueTicketMarker` hoặc `MarkOverdueTicketsCommandHandler`, cũng không thấy hosted service/job gọi truy vấn ứng viên rồi đánh dấu và lưu hàng loạt. Vì vậy không thể mô tả một luồng quét tự động hoàn chỉnh như chức năng đã chạy. `TicketEvent.Overdue` có factory tạo event từ ticket đã đánh dấu, nhưng bản thân nó không thực hiện quét.
+Handler lấy thời điểm UTC từ `TimeProvider`, rồi gọi `TicketRepository.GetOverdueCandidatesAsync(nowUtc)`. Repository chọn ticket có trạng thái `New`, `Assigned` hoặc `InProgress`, `IsOverdue == false`, và `DueAtUtc < nowUtc`, sắp theo hạn rồi ID. Handler gọi `Ticket.MarkOverdue(nowUtc)` trên từng candidate và gọi `SaveChangesAsync` một lần nếu có ticket được đánh dấu. Handler trả về số ticket đã đánh dấu.
 
-`TimeProvider` được dùng trong các handler khác, như tạo ticket và đổi trạng thái/ưu tiên, nhưng chưa có marker overdue nào dùng nó trong code đang kiểm tra. `Program.cs` dùng DI scope lúc chạy migration/seed; Infrastructure đăng ký `AppDbContext` và repository dạng scoped. Chưa thấy scope dành riêng cho background marker. Nếu sau này triển khai worker, một scope cho mỗi lượt chạy là cách phù hợp để resolve scoped repository/DbContext; đây là giải thích kiến trúc, không phải mô tả code hiện có.
+Hosted service có vòng đời singleton, còn handler, repository và `AppDbContext` là scoped. Marker chỉ giữ `IServiceScopeFactory`, tạo scope cho mỗi tick rồi resolve handler bên trong scope; nó không giữ dependency scoped trong singleton.
 
 ### 3.3 Test hiện có
 
-`LabDesk.Tests/Domain/TicketTests.cs` kiểm tra: ticket mở quá hạn được đánh dấu và lưu đúng thời điểm; ticket resolved không được đánh dấu; đánh dấu lần hai không thay đổi thời điểm; và trước hạn thì không đánh dấu. `TicketRepository` có truy vấn ứng viên, còn test được tìm thấy cho domain method; chưa thấy test worker/handler tự động vì các thành phần đó chưa có trong repository.
+`LabDesk.Tests/Domain/TicketTests.cs` kiểm tra điều kiện và kết quả của `Ticket.MarkOverdue`. `LabDesk.Tests/Application/MarkOverdueTicketsCommandHandlerTests.cs` kiểm tra handler lấy candidates, đánh dấu và lưu thay đổi. Trong danh sách test hiện có không thấy test riêng cho lịch tick của `OverdueTicketMarker`.
 
-## 4. Báo cáo Dapper
+## 4. Báo cáo Dapper và xuất báo cáo
 
-### 4.1 Kết quả kiểm tra code
+### 4.1 Truy vấn Dapper trên main
 
-Không tìm thấy package Dapper trong các project, cũng không tìm thấy `IDbConnection`, `NpgsqlConnection`, `QueryAsync`/`ExecuteAsync` của Dapper hoặc repository báo cáo dùng Dapper trong source hiện tại. Các repository hiện có dùng EF Core. `LoggingTicketRepository` là Decorator bọc `ITicketRepository` để ghi log, không phải repository Dapper.
+`DapperTicketReportQuery` là implementation production của `ITicketReportQuery`, được đăng ký scoped trong `LabDesk.Infrastructure/DependencyInjection.cs`. Nó mở `NpgsqlConnection` từ connection string `Default` và dùng Dapper để ánh xạ kết quả SQL vào DTO báo cáo. Các truy vấn truyền status và limit bằng parameter, không ghép giá trị vào chuỗi SQL.
 
-`scripts/kh07_postgres_fixture.sql` là fixture PostgreSQL thuộc KH-07. Nó chèn dữ liệu kiểm thử và chạy các truy vấn chẩn đoán trên fixture; nó không chứng minh rằng chức năng báo cáo Dapper đã được tích hợp vào ứng dụng. Không được xem các SELECT trong fixture là endpoint hoặc truy vấn báo cáo production.
+| Truy vấn | Nội dung |
+|---|---|
+| Ticket summary | Đếm ticket theo từng trạng thái; tính trung bình số giờ xử lý từ các ticket đã có `ResolvedAtUtc`. |
+| Top machines | Đếm ticket theo máy, sắp số lượng giảm dần rồi theo mã máy; giới hạn bằng parameter `@Limit`. |
+| Overdue tickets | Lấy ticket có `IsOverdue = TRUE` và trạng thái đang mở; nối `machines` và `labs` để trả thông tin máy/phòng. |
 
-### 4.2 Kiến thức giải thích (chưa triển khai trong repository)
+`LabDesk.Tests/Infrastructure/DapperTicketReportQueryTests.cs` kiểm tra truy vấn báo cáo Dapper. `LoggingTicketRepository` vẫn là Decorator cho `ITicketRepository`, không phải lớp thực thi báo cáo.
 
-Nếu triển khai báo cáo bằng Dapper, mục đích có thể là chạy SQL tổng hợp trực tiếp cho số lượng ticket theo trạng thái, thời gian xử lý trung bình, số ticket theo máy hoặc danh sách quá hạn. Giá trị đầu vào phải truyền qua parameter, ví dụ minh họa:
+### 4.2 API JSON trên main
 
-```csharp
-const string sql = """
-    SELECT "Status", COUNT(*) AS TicketCount
-    FROM tickets
-    WHERE "CreatedAtUtc" >= @FromUtc AND "CreatedAtUtc" < @ToUtc
-    GROUP BY "Status";
-    """;
+`ReportsController` có policy `AdminOnly` và ba GET endpoint: `/api/reports/ticket-summary`, `/api/reports/top-machines` (query `limit`, từ 1 đến 100) và `/api/reports/overdue-tickets`. Controller gọi `ITicketReportQuery` và trả DTO qua `Ok(...)`, tức phản hồi JSON. Test endpoint hiện có ở `LabDesk.Tests/Integration/ReportsEndpointsTests.cs`.
 
-var rows = await connection.QueryAsync<StatusCount>(
-    sql, new { FromUtc = fromUtc, ToUtc = toUtc });
-```
+### 4.3 CSV/exporter trên PR #61
 
-> Ví dụ trên chỉ minh họa parameterized query của Dapper. Đây không phải mã của dự án hiện tại. Parameter hóa giúp tách giá trị dữ liệu khỏi câu SQL và giảm nguy cơ SQL injection; không nối chuỗi giá trị do người dùng gửi vào câu truy vấn. Tên cột hoặc hướng sắp xếp động cần được chọn từ danh sách cho phép vì identifier không thể truyền như value parameter.
+PR #61 đang mở, branch `feature/kh-08-report-export`, HEAD `65203c2`; PR chưa merge vào `main`. Trên branch này, `ReportExporterResolver` chọn exporter theo `format`; có exporter JSON và CSV. CSV được xuất với content type UTF-8, có BOM để Excel nhận tiếng Việt, và `CsvReportExporter.Escape` thêm dấu nháy đơn cho giá trị bắt đầu bằng `=`, `+`, `-`, `@`, tab hoặc CR trước khi escape dấu phẩy, dấu nháy kép và xuống dòng. Test endpoint kiểm tra BOM, nội dung CSV sau BOM và các tiền tố nguy hiểm.
+
+Vì PR #61 chưa merge, các exporter JSON/CSV và luồng tải file theo `format` là nội dung của branch PR #61, không phải trạng thái hiện tại của `main`. Trên `main`, các endpoint ở mục 4.2 trả JSON.
 
 ## 5. Câu hỏi vấn đáp tham khảo
 
@@ -166,11 +164,12 @@ var rows = await connection.QueryAsync<StatusCount>(
 **Hỏi: Vì sao `AppDbContext` và repository thường được đăng ký scoped?**  
 **Đáp:** Mỗi request hoặc scope công việc nhận một instance dùng chung trong scope, phù hợp vòng đời `DbContext` và unit of work. Không nên giữ một DbContext scoped trong singleton/background service. `AppDbContext`, repositories và `ISlaPolicy` được đăng ký scoped trong Infrastructure. Phần worker overdue theo scope chỉ là kiến thức thiết kế vì worker chưa thấy trong code.
 
-**Hỏi: Nếu background worker cần đánh dấu overdue thì DI scope và `TimeProvider` sẽ được dùng thế nào?**  
-**Đáp:** Worker có thể tạo scope cho mỗi lượt quét, resolve repository/unit of work trong scope đó, lấy thời gian UTC từ `TimeProvider`, lấy candidates, gọi `MarkOverdue`, rồi lưu thay đổi. Worker nên xử lý cancellation và log kết quả. Đây là phương án giải thích; chưa có `OverdueTicketMarker`/handler tương ứng trong repository.
+**Hỏi: Worker overdue dùng DI scope và `TimeProvider` thế nào?**
+
+**Đáp:** `OverdueTicketMarker` tạo scope ở mỗi tick rồi resolve handler scoped. Handler lấy UTC qua `TimeProvider`, lấy candidates, gọi `MarkOverdue` và lưu nếu có ticket thay đổi. Đây là luồng đã triển khai trên main.
 
 **Hỏi: Dapper là gì và parameterized query có tác dụng gì?**  
-**Đáp:** Dapper là micro-ORM cho phép viết SQL trực tiếp và ánh xạ kết quả sang object. Parameterized query truyền dữ liệu riêng với câu SQL, giúp tránh chèn dữ liệu đầu vào thành cú pháp SQL và thuận tiện tái sử dụng truy vấn. Trong repository hiện tại chưa tìm thấy Dapper; ví dụ ở mục 4.2 chỉ để giải thích kiến thức.
+**Đáp:** Dapper là micro-ORM cho phép viết SQL trực tiếp và ánh xạ kết quả sang object. `DapperTicketReportQuery` trên main dùng parameter cho status và `@Limit`. API JSON có trên main; exporter CSV đang ở PR #61, chưa merge.
 
 ## 6. Tóm tắt mức độ xác minh
 
@@ -180,9 +179,10 @@ var rows = await connection.QueryAsync<StatusCount>(
 | SLA theo priority | Đã triển khai; có cấu hình, policy, DI và unit test. |
 | Domain rule `MarkOverdue` | Đã triển khai; có unit test. |
 | Truy vấn lấy overdue candidates | Đã triển khai trong `TicketRepository`. |
-| Quét tự động qua `OverdueTicketMarker` / `MarkOverdueTicketsCommandHandler` | Không tìm thấy trong source được kiểm tra. |
-| Báo cáo Dapper trong ứng dụng | Không tìm thấy package hoặc code tích hợp. Fixture KH-07 không phải chức năng báo cáo production. |
-| Q&A chính thức của Nguyễn Triệu Khang / mô tả KH-09 chính thức | Không xác minh được từ tài liệu có trong repository. |
+| Quét tự động qua `OverdueTicketMarker` / `MarkOverdueTicketsCommandHandler` | Đã triển khai trên main; chu kỳ một phút, có scope mỗi tick và lưu khi có ticket được đánh dấu. |
+| Báo cáo Dapper | Đã triển khai trên main qua `DapperTicketReportQuery`; có test query. |
+| API JSON | Đã triển khai trên main cho ticket summary, top machines và overdue tickets; chỉ Admin được gọi. |
+| Xuất CSV và exporter theo format | Có trên branch PR #61; PR còn mở, chưa merge vào main. |
 
 ### Các nguồn code đã đối chiếu
 
@@ -190,5 +190,7 @@ var rows = await connection.QueryAsync<StatusCount>(
 - `LabDesk.Infrastructure/Persistence/Migrations/20261224073101_InitialCreate.cs`, `20261226161418_AddTicketComments.cs`, `20261228120012_Kh01BusinessTableNamesAndTicketIndexes.cs`, cùng `AppDbContextModelSnapshot.cs`.
 - `LabDesk.Infrastructure/Sla/SlaOptions.cs`, `ConfiguredSlaPolicy.cs`, `LabDesk.Application/Tickets/ISlaPolicy.cs` và `LabDesk.API/appsettings.json`.
 - `LabDesk.Domain/Entities/Ticket.cs`, `LabDesk.Infrastructure/Persistence/Repositories/TicketRepository.cs`, `LabDesk.Application/Tickets/TicketEvent.cs`.
-- `LabDesk.Tests/Infrastructure/AppDbContextSchemaTests.cs`, `ConfiguredSlaPolicyTests.cs`, `LabDesk.Tests/Domain/TicketTests.cs`, `LabDesk.Tests/Infrastructure/TicketRepositoryFilterTests.cs`.
-- Tìm kiếm source `.cs`/`.csproj` cho Dapper và các lớp overdue nêu trong yêu cầu; không thấy triển khai tương ứng.
+- `LabDesk.Application/Tickets/MarkOverdueTicketsCommandHandler.cs`, `LabDesk.Infrastructure/Background/OverdueTicketMarker.cs` và `LabDesk.Infrastructure/DependencyInjection.cs`.
+- `LabDesk.Infrastructure/Reports/DapperTicketReportQuery.cs`, `LabDesk.Application/Reports/ITicketReportQuery.cs` và `LabDesk.API/Controllers/ReportsController.cs`.
+- `LabDesk.Tests/Infrastructure/AppDbContextSchemaTests.cs`, `ConfiguredSlaPolicyTests.cs`, `LabDesk.Tests/Domain/TicketTests.cs`, `LabDesk.Tests/Application/MarkOverdueTicketsCommandHandlerTests.cs`, `LabDesk.Tests/Infrastructure/DapperTicketReportQueryTests.cs` và `LabDesk.Tests/Integration/ReportsEndpointsTests.cs`.
+- Trên branch PR #61: `CsvReportExporter.cs`, `JsonReportExporter.cs`, `ReportExporterResolver.cs` và test export; PR chưa merge vào main.

@@ -80,13 +80,13 @@
 
 **Ví dụ:** Ticket đến đúng thời điểm hạn chưa bị đánh dấu vì điều kiện là `nowUtc > DueAtUtc`, không phải bằng hạn.
 
-### 10. Code tự quét và đánh dấu tất cả ticket quá hạn chưa?
+### 10. Code tự quét và đánh dấu ticket quá hạn như thế nào?
 
-**Trạng thái:** Domain method và truy vấn candidates đã triển khai; worker tự động chưa có.
+**Trạng thái:** Đã triển khai trên main.
 
-**Trả lời mẫu:** `TicketRepository.GetOverdueCandidatesAsync` chỉ truy vấn ticket đang mở, chưa đánh dấu và có `DueAtUtc < nowUtc`, rồi sắp theo hạn và ID. Method này không tự gọi `MarkOverdue` hay lưu thay đổi. Trong repository chưa tìm thấy `OverdueTicketMarker`, `MarkOverdueTicketsCommandHandler` hoặc hosted service/job tự động quét.
+**Trả lời mẫu:** `OverdueTicketMarker` chạy nền mỗi phút và tạo DI scope cho từng lượt. Nó resolve `MarkOverdueTicketsCommandHandler`; handler lấy UTC từ `TimeProvider`, truy vấn candidates chưa overdue, gọi `Ticket.MarkOverdue` rồi lưu nếu có ticket được đánh dấu. Candidate phải đang mở và có `DueAtUtc < nowUtc`.
 
-**Ví dụ:** Có thể dùng truy vấn để lấy danh sách cần xử lý, nhưng muốn tự động đánh dấu định kỳ thì cần thêm worker/handler và luồng lưu dữ liệu; phần đó hiện chưa được triển khai.
+**Ví dụ:** Hosted service không giữ `AppDbContext` scoped; nó tạo scope rồi mới resolve handler và repository.
 
 ## D. Repository, Dapper và kiến trúc
 
@@ -110,13 +110,13 @@
 
 **Trả lời mẫu:** Đây là Decorator bọc `ITicketRepository`, chuyển tiếp lời gọi tới repository thật và ghi log thời lượng cùng trạng thái thành công hoặc thất bại. Nó giúp thêm logging mà không đưa phần ghi log vào từng use case. Log hiện tại không ghi giá trị dữ liệu trả về.
 
-### 14. Dapper và parameterized query là gì? Dự án đã có báo cáo Dapper production chưa?
+### 14. Dapper và parameterized query được dùng thế nào trong báo cáo?
 
-**Trạng thái:** Dapper trong dự án chưa được triển khai; phần giải thích parameterized query là kiến thức tham khảo.
+**Trạng thái:** Dapper và API JSON đã triển khai trên main; CSV đang ở PR #61, chưa merge.
 
-**Trả lời mẫu:** Dapper là micro-ORM cho phép viết SQL trực tiếp và ánh xạ kết quả sang object. Parameterized query truyền giá trị riêng với câu SQL, tránh ghép dữ liệu đầu vào thành cú pháp truy vấn. Qua kiểm tra project và source hiện tại, chưa tìm thấy package hoặc code báo cáo Dapper production. File `scripts/kh07_postgres_fixture.sql` là fixture KH-07, không phải chức năng báo cáo được tích hợp vào API.
+**Trả lời mẫu:** `DapperTicketReportQuery` chạy ba truy vấn: tổng hợp ticket theo trạng thái, top machines với `@Limit`, và danh sách ticket overdue. Parameter truyền giá trị riêng khỏi SQL, không nối input thành chuỗi truy vấn. API Admin trên main trả JSON; exporter CSV đang ở PR #61 chưa merge.
 
-**Ví dụ tham khảo:** `WHERE "CreatedAtUtc" >= @FromUtc` với tham số `FromUtc` truyền riêng là cách dùng parameter; không nối chuỗi ngày do người dùng nhập vào SQL. Ví dụ này giải thích khái niệm, không phải code hiện hành của LabDesk.
+**Ví dụ:** Top machines dùng `LIMIT @Limit`, truyền limit riêng thay vì ghép con số vào SQL.
 
 ## Nguồn đối chiếu
 
@@ -124,5 +124,6 @@
 - `LabDesk.Infrastructure/Persistence/AppDbContext.cs` và `Persistence/Configurations/`.
 - `LabDesk.Infrastructure/Persistence/Migrations/` và `AppDbContextModelSnapshot.cs`.
 - `LabDesk.Infrastructure/Sla/SlaOptions.cs`, `ConfiguredSlaPolicy.cs`, `LabDesk.Application/Tickets/ISlaPolicy.cs`.
-- `LabDesk.Domain/Entities/Ticket.cs`, `LabDesk.Infrastructure/Persistence/Repositories/TicketRepository.cs`, `LoggingTicketRepository.cs`.
-- `LabDesk.Tests/Infrastructure/AppDbContextSchemaTests.cs`, `ConfiguredSlaPolicyTests.cs`, `LabDesk.Tests/Domain/TicketTests.cs`.
+- `LabDesk.Domain/Entities/Ticket.cs`, `LabDesk.Infrastructure/Persistence/Repositories/TicketRepository.cs`, `LabDesk.Application/Tickets/MarkOverdueTicketsCommandHandler.cs`, `LabDesk.Infrastructure/Background/OverdueTicketMarker.cs`.
+- `LabDesk.Infrastructure/Reports/DapperTicketReportQuery.cs`, `LabDesk.API/Controllers/ReportsController.cs`.
+- `LabDesk.Tests/Infrastructure/AppDbContextSchemaTests.cs`, `ConfiguredSlaPolicyTests.cs`, `LabDesk.Tests/Domain/TicketTests.cs`, `LabDesk.Tests/Application/MarkOverdueTicketsCommandHandlerTests.cs`, `LabDesk.Tests/Infrastructure/DapperTicketReportQueryTests.cs`, `LabDesk.Tests/Integration/ReportsEndpointsTests.cs`.
