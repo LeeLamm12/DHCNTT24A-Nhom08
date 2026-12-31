@@ -50,6 +50,9 @@ public static class DependencyInjection
 
                 return ValueTask.FromResult<DbConnection>(new NpgsqlConnection(connectionString));
             }));
+        services.AddSingleton<IReportExporter, JsonReportExporter>();
+        services.AddSingleton<IReportExporter, CsvReportExporter>();
+        services.AddSingleton<ReportExporterResolver>();
 
         services.AddSingleton<IQrTokenService, QrTokenService>();
 
