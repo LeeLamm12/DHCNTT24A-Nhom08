@@ -59,6 +59,15 @@ public sealed class ReportsController(
 
         var report = await getReport(cancellationToken).ConfigureAwait(false);
         var content = Encoding.UTF8.GetBytes(exporter!.Export(report!));
+        if (string.Equals(exporter.Format, "csv", StringComparison.OrdinalIgnoreCase))
+        {
+            var preamble = Encoding.UTF8.GetPreamble();
+            var contentWithPreamble = new byte[preamble.Length + content.Length];
+            Buffer.BlockCopy(preamble, 0, contentWithPreamble, 0, preamble.Length);
+            Buffer.BlockCopy(content, 0, contentWithPreamble, preamble.Length, content.Length);
+            content = contentWithPreamble;
+        }
+
         return File(content, exporter.ContentType, $"{reportName}.{exporter.Format}");
     }
 }

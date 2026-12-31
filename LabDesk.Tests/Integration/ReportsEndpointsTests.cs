@@ -167,6 +167,9 @@ public sealed class ReportsEndpointsTests
         response.Content.Headers.ContentDisposition.FileName.Should().Be("ticket-summary.json");
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
         response.Content.Headers.ContentType.CharSet.Should().Be("utf-8");
+        var jsonBytes = await response.Content.ReadAsByteArrayAsync();
+        jsonBytes.Take(Encoding.UTF8.GetPreamble().Length)
+            .SequenceEqual(Encoding.UTF8.GetPreamble()).Should().BeFalse();
         var report = await response.Content.ReadFromJsonAsync<TicketSummaryReportDto>();
         report!.TotalTickets.Should().Be(3);
         report.AverageResolutionHours.Should().Be(2.25m);
@@ -192,10 +195,52 @@ public sealed class ReportsEndpointsTests
         response.Content.Headers.ContentType!.MediaType.Should().Be("text/csv");
         response.Content.Headers.ContentType.CharSet.Should().Be("utf-8");
         var bytes = await response.Content.ReadAsByteArrayAsync();
-        var csv = Encoding.UTF8.GetString(bytes);
+        var preamble = Encoding.UTF8.GetPreamble();
+        bytes.Take(preamble.Length).SequenceEqual(preamble).Should().BeTrue();
+        var csv = Encoding.UTF8.GetString(bytes, preamble.Length, bytes.Length - preamble.Length);
         csv.Should().Be(
             "MachineId,MachineCode,LabName,LabLocation,TicketCount\r\n" +
             "11111111-1111-1111-1111-111111111111,\"PC,01\",\"Phòng, \"\"A\"\"\",\"Floor\r\n2\",4\r\n");
+    }
+
+    [Theory]
+    [InlineData("=SUM(1+1)")]
+    [InlineData("+cmd")]
+    [InlineData("-cmd")]
+    [InlineData("@SUM(1+1)")]
+    [InlineData("\tformula")]
+    [InlineData("\rformula")]
+    public async Task ExportCsv_PrefixesFormulaCharactersInTicketTitle(string title)
+    {
+        var ticket = new OverdueTicketReportDto(
+            Guid.Parse("22222222-2222-2222-2222-222222222222"),
+            "LD-02",
+            title,
+            "Overdue",
+            DateTime.UnixEpoch,
+            DateTime.UnixEpoch,
+            "PC-02",
+            "Lab B",
+            "Floor 2");
+        var query = new StubTicketReportQuery(EmptySummary(), [], [ticket]);
+        using var factory = CreateFactory(query);
+        using var client = factory.CreateClient();
+        AuthenticateAs(client, Roles.Admin);
+
+        using var response = await client.GetAsync("/api/reports/overdue-tickets?format=csv");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        var preamble = Encoding.UTF8.GetPreamble();
+        bytes.Take(preamble.Length).SequenceEqual(preamble).Should().BeTrue();
+        var csv = Encoding.UTF8.GetString(bytes, preamble.Length, bytes.Length - preamble.Length);
+        var expectedTitle = $"'{title}";
+        if (expectedTitle.IndexOfAny([',', '"', '\r', '\n']) >= 0)
+        {
+            expectedTitle = $"\"{expectedTitle.Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
+        }
+
+        csv.Should().Contain(expectedTitle);
     }
 
     [Fact]

@@ -109,6 +109,11 @@ public sealed class CsvReportExporter : IReportExporter
             return string.Empty;
         }
 
+        if (value.Length > 0 && value[0] is ('=' or '+' or '-' or '@' or '\t' or '\r'))
+        {
+            value = $"'{value}";
+        }
+
         if (value.IndexOfAny([',', '"', '\r', '\n']) < 0)
         {
             return value;
