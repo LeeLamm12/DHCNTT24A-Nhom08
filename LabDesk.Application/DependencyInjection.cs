@@ -36,6 +36,7 @@ public static class DependencyInjection
         services.AddScoped<AddTicketCommentCommandHandler>();
         services.AddScoped<ListTicketCommentsQueryHandler>();
         services.AddScoped<MarkOverdueTicketsCommandHandler>();
+        services.AddScoped<AutoCloseResolvedTicketsCommandHandler>();
         services.AddScoped<SetUserActiveCommandHandler>();
         return services;
     }

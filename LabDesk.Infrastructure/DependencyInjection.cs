@@ -81,6 +81,11 @@ public static class DependencyInjection
         services.AddScoped<ISlaPolicy, ConfiguredSlaPolicy>();
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         services.AddHostedService<OverdueTicketMarker>();
+        services.AddOptions<AutoCloseOptions>()
+            .Bind(configuration.GetSection(AutoCloseOptions.SectionName))
+            .Validate(settings => settings.IsValid, "AutoClose requires a positive Days value.")
+            .ValidateOnStart();
+        services.AddHostedService<ResolvedTicketCloser>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         return services;
     }
