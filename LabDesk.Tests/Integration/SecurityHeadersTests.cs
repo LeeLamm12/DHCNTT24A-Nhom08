@@ -18,6 +18,44 @@ namespace LabDesk.Tests.Integration;
 public sealed class SecurityHeadersTests
 {
     private const string ExpectedCsp = "default-src 'none'; frame-ancestors 'none'";
+    private const string ExpectedReportCsp =
+        "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+
+    [Fact]
+    public async Task ReportPage_ReturnsOkWithReportCsp()
+    {
+        using var apiFactory = new ApiFactory();
+        using var factory = CreateFactory(apiFactory, "Production");
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync("/report?token=test-token");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("text/html");
+        AssertBaseSecurityHeaders(response);
+        response.Headers.GetValues("Content-Security-Policy").Should().ContainSingle().Which.Should().Be(ExpectedReportCsp);
+        var html = await response.Content.ReadAsStringAsync();
+        html.Should().Contain("/report.js");
+        html.Should().Contain("/report.css");
+        html.Should().NotContain("<style");
+        html.Should().NotContain("style=");
+    }
+
+    [Theory]
+    [InlineData("/report.js")]
+    [InlineData("/report.css")]
+    public async Task ReportStaticAssets_ReturnOkAndKeepDefaultCsp(string path)
+    {
+        using var apiFactory = new ApiFactory();
+        using var factory = CreateFactory(apiFactory, "Production");
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(path);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        AssertBaseSecurityHeaders(response);
+        response.Headers.GetValues("Content-Security-Policy").Should().ContainSingle().Which.Should().Be(ExpectedCsp);
+    }
 
     [Fact]
     public async Task Healthz_SuccessResponse_SetsSecurityHeadersWithoutNoStore()

@@ -127,6 +127,7 @@ if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
 }
+app.UseStaticFiles();
 app.UseCors("configured");
 app.UseAuthentication();
 app.UseRateLimiter();
@@ -142,6 +143,14 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger
 }
 app.MapControllers();
 app.MapGet("/healthz", () => Results.Ok(new { status = "ok" }));
+app.MapGet("/report", (IWebHostEnvironment env) =>
+{
+    var webRoot = env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot");
+    var filePath = Path.Combine(webRoot, "report.html");
+    return File.Exists(filePath)
+        ? Results.File(filePath, "text/html; charset=utf-8")
+        : Results.NotFound();
+});
 app.Run();
 
 public partial class Program { }
