@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Dapper;
+using LabDesk.Application.Common;
 using LabDesk.Application.Reports;
 using LabDesk.Domain.Enums;
 
@@ -48,7 +49,15 @@ public sealed class DapperTicketReportQuery(
         LIMIT @Limit;
         """;
 
-    private const string OverdueTicketsSql = """
+    private const string OverdueTicketsFromWhereSql = """
+        FROM tickets AS ticket
+        INNER JOIN machines AS machine ON machine."Id" = ticket."MachineId"
+        INNER JOIN labs AS lab ON lab."Id" = machine."LabId"
+        WHERE ticket."IsOverdue" = TRUE
+          AND ticket."Status" IN (@NewStatus, @AssignedStatus, @InProgressStatus)
+        """;
+
+    private const string OverdueTicketsSelectSql = """
         SELECT ticket."Id" AS "TicketId",
                ticket."Code" AS "TicketCode",
                ticket."Title" AS "Title",
@@ -58,12 +67,24 @@ public sealed class DapperTicketReportQuery(
                machine."Code" AS "MachineCode",
                lab."Name" AS "LabName",
                lab."Location" AS "LabLocation"
-        FROM tickets AS ticket
-        INNER JOIN machines AS machine ON machine."Id" = ticket."MachineId"
-        INNER JOIN labs AS lab ON lab."Id" = machine."LabId"
-        WHERE ticket."IsOverdue" = TRUE
-          AND ticket."Status" IN (@NewStatus, @AssignedStatus, @InProgressStatus)
-        ORDER BY ticket."DueAtUtc" ASC, ticket."Code" ASC;
+        """;
+
+    private const string OverdueTicketsSql = $"""
+        {OverdueTicketsSelectSql}
+        {OverdueTicketsFromWhereSql}
+        ORDER BY ticket."DueAtUtc" ASC, ticket."Code" ASC, ticket."Id" ASC;
+        """;
+
+    private const string OverdueTicketsCountSql = $"""
+        SELECT COUNT(*)
+        {OverdueTicketsFromWhereSql};
+        """;
+
+    private const string OverdueTicketsPagedSql = $"""
+        {OverdueTicketsSelectSql}
+        {OverdueTicketsFromWhereSql}
+        ORDER BY ticket."DueAtUtc" ASC, ticket."Code" ASC, ticket."Id" ASC
+        LIMIT @Limit OFFSET @Offset;
         """;
 
     public async Task<TicketSummaryReportDto> GetTicketSummaryAsync(
@@ -108,6 +129,36 @@ public sealed class DapperTicketReportQuery(
         return rows.AsList();
     }
 
+    public async Task<PagedResult<OverdueTicketReportDto>> GetOverdueTicketsAsync(
+        PageRequest pageRequest,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pageRequest);
+
+        await using var connection = await openConnection(cancellationToken).ConfigureAwait(false);
+        var totalCount = await connection.ExecuteScalarAsync<long>(
+                new CommandDefinition(
+                    OverdueTicketsCountSql,
+                    CreateOpenStatusParameters(),
+                    cancellationToken: cancellationToken))
+            .ConfigureAwait(false);
+
+        var items = totalCount == 0
+            ? []
+            : (await connection.QueryAsync<OverdueTicketReportDto>(
+                    new CommandDefinition(
+                        OverdueTicketsPagedSql,
+                        CreateOverduePageParameters(pageRequest),
+                        cancellationToken: cancellationToken))
+                .ConfigureAwait(false)).AsList();
+
+        return new PagedResult<OverdueTicketReportDto>(
+            items,
+            pageRequest.Page,
+            pageRequest.PageSize,
+            checked((int)totalCount));
+    }
+
     private static object CreateStatusParameters() => new
     {
         NewStatus = TicketStatus.New.ToString(),
@@ -124,6 +175,15 @@ public sealed class DapperTicketReportQuery(
         NewStatus = TicketStatus.New.ToString(),
         AssignedStatus = TicketStatus.Assigned.ToString(),
         InProgressStatus = TicketStatus.InProgress.ToString()
+    };
+
+    private static object CreateOverduePageParameters(PageRequest pageRequest) => new
+    {
+        NewStatus = TicketStatus.New.ToString(),
+        AssignedStatus = TicketStatus.Assigned.ToString(),
+        InProgressStatus = TicketStatus.InProgress.ToString(),
+        Limit = pageRequest.PageSize,
+        Offset = pageRequest.Skip
     };
 
     private sealed class TicketStatusSummaryRow

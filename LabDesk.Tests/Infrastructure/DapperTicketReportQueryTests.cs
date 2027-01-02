@@ -2,6 +2,7 @@ using System.Data;
 using System.Data.Common;
 using System.Diagnostics.CodeAnalysis;
 using FluentAssertions;
+using LabDesk.Application.Common;
 using LabDesk.Domain.Enums;
 using LabDesk.Infrastructure.Reports;
 
@@ -137,6 +138,60 @@ public sealed class DapperTicketReportQueryTests
         });
         connection.LastCommandText.Should().Contain("ticket.\"IsOverdue\" = TRUE");
         connection.LastCommandText.Should().Contain("ticket.\"Status\" IN (@NewStatus, @AssignedStatus, @InProgressStatus)");
+        connection.LastCommandText.Should().Contain("ORDER BY ticket.\"DueAtUtc\" ASC, ticket.\"Code\" ASC, ticket.\"Id\" ASC");
+    }
+
+    [Fact]
+    public async Task GetOverdueTicketsAsync_WithPageRequest_UsesCountAndParameterizedPagingInSql()
+    {
+        var ticketId = Guid.NewGuid();
+        var dueAtUtc = new DateTime(2026, 5, 2, 10, 0, 0, DateTimeKind.Utc);
+        var overdueAtUtc = dueAtUtc.AddMinutes(5);
+        var executedCommands = new List<string>();
+        var connection = new StubDbConnection(
+            (sql, parameters) =>
+            {
+                executedCommands.Add(sql);
+                parameters.Cast<DbParameter>().Select(parameter => parameter.Value).Should()
+                    .Contain([TicketStatus.New.ToString(), TicketStatus.Assigned.ToString(), TicketStatus.InProgress.ToString()]);
+                parameters.Cast<DbParameter>().Single(parameter => parameter.ParameterName == "Limit")
+                    .Value.Should().Be(2);
+                parameters.Cast<DbParameter>().Single(parameter => parameter.ParameterName == "Offset")
+                    .Value.Should().Be(2);
+                return CreateTable(
+                    ("TicketId", typeof(Guid)),
+                    ("TicketCode", typeof(string)),
+                    ("Title", typeof(string)),
+                    ("Status", typeof(string)),
+                    ("DueAtUtc", typeof(DateTime)),
+                    ("OverdueAtUtc", typeof(DateTime)),
+                    ("MachineCode", typeof(string)),
+                    ("LabName", typeof(string)),
+                    ("LabLocation", typeof(string)),
+                    [ticketId, "LD-03", "Keyboard failure", "Assigned", dueAtUtc,
+                        overdueAtUtc, "PC-03", "Lab B", "Floor 2"]);
+            },
+            (sql, parameters) =>
+            {
+                executedCommands.Add(sql);
+                parameters.Cast<DbParameter>().Select(parameter => parameter.Value).Should()
+                    .Contain([TicketStatus.New.ToString(), TicketStatus.Assigned.ToString(), TicketStatus.InProgress.ToString()]);
+                return 5L;
+            });
+        var query = CreateQuery(connection);
+
+        var result = await query.GetOverdueTicketsAsync(new PageRequest(page: 2, pageSize: 2));
+
+        result.Page.Should().Be(2);
+        result.PageSize.Should().Be(2);
+        result.TotalCount.Should().Be(5);
+        result.TotalPages.Should().Be(3);
+        result.Items.Should().ContainSingle().Which.TicketCode.Should().Be("LD-03");
+        executedCommands.Should().HaveCount(2);
+        executedCommands[0].Should().Contain("SELECT COUNT(*)");
+        executedCommands[0].Should().Contain("ticket.\"IsOverdue\" = TRUE");
+        executedCommands[1].Should().Contain("ORDER BY ticket.\"DueAtUtc\" ASC, ticket.\"Code\" ASC, ticket.\"Id\" ASC");
+        executedCommands[1].Should().Contain("LIMIT @Limit OFFSET @Offset");
     }
 
     private static DapperTicketReportQuery CreateQuery(StubDbConnection connection) =>
@@ -191,7 +246,8 @@ public sealed class DapperTicketReportQueryTests
     }
 
     private sealed class StubDbConnection(
-        Func<string, DbParameterCollection, DbDataReader> execute) : DbConnection
+        Func<string, DbParameterCollection, DbDataReader> execute,
+        Func<string, DbParameterCollection, object?>? executeScalar = null) : DbConnection
     {
         private ConnectionState _state = ConnectionState.Closed;
 
@@ -217,6 +273,13 @@ public sealed class DapperTicketReportQueryTests
             LastParameters = parameters;
             return execute(commandText, parameters);
         }
+
+        internal object? ExecuteScalar(string commandText, DbParameterCollection parameters)
+        {
+            LastCommandText = commandText;
+            LastParameters = parameters;
+            return (executeScalar ?? throw new NotSupportedException())(commandText, parameters);
+        }
     }
 
     private sealed class StubDbCommand(StubDbConnection connection) : DbCommand
@@ -235,7 +298,7 @@ public sealed class DapperTicketReportQueryTests
 
         public override void Cancel() { }
         public override int ExecuteNonQuery() => throw new NotSupportedException();
-        public override object? ExecuteScalar() => throw new NotSupportedException();
+        public override object? ExecuteScalar() => connection.ExecuteScalar(CommandText, _parameters);
         public override void Prepare() { }
         protected override DbParameter CreateDbParameter() => new StubDbParameter();
         protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior) =>

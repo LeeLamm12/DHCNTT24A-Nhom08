@@ -1,3 +1,5 @@
+using LabDesk.Application.Common;
+
 namespace LabDesk.Application.Reports;
 
 public interface ITicketReportQuery
@@ -9,6 +11,10 @@ public interface ITicketReportQuery
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<OverdueTicketReportDto>> GetOverdueTicketsAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<PagedResult<OverdueTicketReportDto>> GetOverdueTicketsAsync(
+        PageRequest pageRequest,
         CancellationToken cancellationToken = default);
 }
 

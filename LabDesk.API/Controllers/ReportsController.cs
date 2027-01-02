@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text;
 using LabDesk.API.Security;
+using LabDesk.Application.Common;
 using LabDesk.Application.Reports;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -33,15 +34,38 @@ public sealed class ReportsController(
         ExportAsync("top-machines", format, token => reports.GetTopMachinesByTicketCountAsync(limit, token), cancellationToken);
 
     [HttpGet("overdue-tickets")]
-    [ProducesResponseType(typeof(IReadOnlyList<OverdueTicketReportDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(PagedResult<OverdueTicketReportDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public Task<IActionResult> GetOverdueTickets(
-        [FromQuery] string? format,
-        CancellationToken cancellationToken) =>
-        ExportAsync("overdue-tickets", format, reports.GetOverdueTicketsAsync, cancellationToken);
+    public async Task<IActionResult> GetOverdueTickets(
+        [FromQuery] int page = PageRequest.DefaultPage,
+        [FromQuery] int pageSize = PageRequest.DefaultPageSize,
+        [FromQuery] string? format = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!exporterResolver.TryResolve(format, out var exporter))
+        {
+            return UnsupportedFormatResult();
+        }
 
-    private async Task<IActionResult> ExportAsync<T>(
+        if (string.Equals(exporter!.Format, "csv", StringComparison.OrdinalIgnoreCase))
+        {
+            return await ExportWithExporterAsync(
+                "overdue-tickets",
+                exporter,
+                reports.GetOverdueTicketsAsync,
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        var pageRequest = new PageRequest(page, pageSize);
+        return await ExportWithExporterAsync(
+            "overdue-tickets",
+            exporter,
+            token => reports.GetOverdueTicketsAsync(pageRequest, token),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private Task<IActionResult> ExportAsync<T>(
         string reportName,
         string? format,
         Func<CancellationToken, Task<T>> getReport,
@@ -49,16 +73,27 @@ public sealed class ReportsController(
     {
         if (!exporterResolver.TryResolve(format, out var exporter))
         {
-            return BadRequest(new ProblemDetails
-            {
-                Status = StatusCodes.Status400BadRequest,
-                Title = "Unsupported report format",
-                Detail = "Supported formats are json and csv."
-            });
+            return Task.FromResult<IActionResult>(UnsupportedFormatResult());
         }
 
+        return ExportWithExporterAsync(reportName, exporter!, getReport, cancellationToken);
+    }
+
+    private BadRequestObjectResult UnsupportedFormatResult() => BadRequest(new ProblemDetails
+    {
+        Status = StatusCodes.Status400BadRequest,
+        Title = "Unsupported report format",
+        Detail = "Supported formats are json and csv."
+    });
+
+    private async Task<IActionResult> ExportWithExporterAsync<T>(
+        string reportName,
+        IReportExporter exporter,
+        Func<CancellationToken, Task<T>> getReport,
+        CancellationToken cancellationToken)
+    {
         var report = await getReport(cancellationToken).ConfigureAwait(false);
-        var content = Encoding.UTF8.GetBytes(exporter!.Export(report!));
+        var content = Encoding.UTF8.GetBytes(exporter.Export(report!));
         if (string.Equals(exporter.Format, "csv", StringComparison.OrdinalIgnoreCase))
         {
             var preamble = Encoding.UTF8.GetPreamble();
