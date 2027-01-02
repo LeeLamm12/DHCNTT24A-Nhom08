@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LabDesk - Báo hỏng thiết bị</title>
+  <link rel="stylesheet" href="/report.css">
+  <script src="/report.js" defer></script>
+</head>
+<body>
+  <main class="container">
+    <header class="page-header">
+      <p class="brand">LabDesk</p>
+      <h1 class="title">Báo hỏng thiết bị</h1>
+      <p class="subtitle">Quét mã QR trên máy và gửi phản ánh sự cố phòng thực hành.</p>
+    </header>
+
+    <section id="loading-panel" class="card status-card" aria-live="polite">
+      <p class="status-text">Đang kiểm tra thông tin máy từ mã QR...</p>
+    </section>
+
+    <section id="error-panel" class="card alert alert-error" role="alert" hidden>
+      <h2 id="error-title" class="alert-title">Không thể báo hỏng</h2>
+      <p id="error-message" class="alert-message"></p>
+    </section>
+
+    <section id="machine-panel" class="card machine-card" hidden>
+      <div class="machine-header">
+        <h2 class="section-title">Thông tin thiết bị</h2>
+        <span id="machine-status" class="badge badge-active">Đang hoạt động</span>
+      </div>
+      <dl class="machine-info">
+        <div class="info-row">
+          <dt>Mã máy</dt>
+          <dd id="machine-code">-</dd>
+        </div>
+        <div class="info-row">
+          <dt>Phòng máy</dt>
+          <dd id="lab-name">-</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section id="login-panel" class="card" hidden>
+      <h2 class="section-title">Đăng nhập để gửi báo hỏng</h2>
+      <p class="helper-text">Chỉ tài khoản sinh viên hoặc giảng viên mới được phép báo hỏng thiết bị.</p>
+
+      <div id="login-error" class="alert alert-error inline-alert" role="alert" hidden></div>
+
+      <form id="login-form" class="form" novalidate>
+        <div class="field">
+          <label for="login-email">Email</label>
+          <input
+            id="login-email"
+            name="email"
+            type="email"
+            autocomplete="email"
+            inputmode="email"
+            placeholder="sv@example.edu.vn"
+            required>
+        </div>
+
+        <div class="field">
+          <label for="login-password">Mật khẩu</label>
+          <input
+            id="login-password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            placeholder="Nhập mật khẩu"
+            required>
+        </div>
+
+        <button id="login-submit" type="submit" class="btn btn-primary">Đăng nhập</button>
+      </form>
+    </section>
+
+    <section id="report-panel" class="card" hidden>
+      <div class="session-bar">
+        <p class="session-text">Đã đăng nhập: <strong id="current-user-email"></strong></p>
+        <button id="logout-btn" type="button" class="btn-link">Đăng xuất</button>
+      </div>
+
+      <h2 class="section-title">Thông tin sự cố</h2>
+
+      <div id="report-error" class="alert alert-error inline-alert" role="alert" hidden></div>
+
+      <form id="report-form" class="form" novalidate>
+        <div class="field">
+          <label for="ticket-category">Loại sự cố</label>
+          <select id="ticket-category" name="category" required>
+            <option value="0">Phần cứng</option>
+            <option value="1">Phần mềm</option>
+            <option value="2">Mạng</option>
+            <option value="3">Thiết bị ngoại vi</option>
+            <option value="4">Khác</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="ticket-priority">Mức độ ưu tiên</label>
+          <select id="ticket-priority" name="priority" required>
+            <option value="0">Thấp</option>
+            <option value="1" selected>Bình thường</option>
+            <option value="2">Cao</option>
+            <option value="3">Khẩn cấp</option>
+          </select>
+          <p class="field-hint">Sinh viên chọn tối đa Bình thường; giảng viên chọn tối đa Cao.</p>
+        </div>
+
+        <div class="field">
+          <div class="label-row">
+            <label for="ticket-title">Tiêu đề sự cố</label>
+            <span id="title-counter" class="char-counter">0/150</span>
+          </div>
+          <input
+            id="ticket-title"
+            name="title"
+            type="text"
+            maxlength="150"
+            placeholder="Ví dụ: Máy không lên nguồn"
+            required>
+        </div>
+
+        <div class="field">
+          <div class="label-row">
+            <label for="ticket-description">Mô tả chi tiết</label>
+            <span id="description-counter" class="char-counter">0/4000</span>
+          </div>
+          <textarea
+            id="ticket-description"
+            name="description"
+            rows="5"
+            maxlength="4000"
+            placeholder="Mô tả biểu hiện lỗi, thời điểm xảy ra..."
+            required></textarea>
+        </div>
+
+        <button id="report-submit" type="submit" class="btn btn-primary">Gửi báo hỏng</button>
+      </form>
+    </section>
+
+    <section id="success-panel" class="card alert alert-success" aria-live="polite" hidden>
+      <h2 class="alert-title">Đã gửi báo hỏng thành công</h2>
+      <p class="alert-message">
+        Cảm ơn bạn đã phản ánh. Bộ phận kỹ thuật sẽ kiểm tra thiết bị sớm nhất có thể.
+      </p>
+      <dl class="machine-info success-details">
+        <div class="info-row">
+          <dt>Mã phiếu</dt>
+          <dd id="success-ticket-code">-</dd>
+        </div>
+        <div class="info-row">
+          <dt>Mã máy</dt>
+          <dd id="success-machine-code">-</dd>
+        </div>
+        <div class="info-row">
+          <dt>Phòng máy</dt>
+          <dd id="success-lab-name">-</dd>
+        </div>
+      </dl>
+      <div class="action-group">
+        <button id="new-report-btn" type="button" class="btn btn-primary">Gửi báo hỏng khác</button>
+        <button id="success-logout-btn" type="button" class="btn btn-secondary">Đăng xuất</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
