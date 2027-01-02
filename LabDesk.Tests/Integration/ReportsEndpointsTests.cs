@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using FluentAssertions;
 using LabDesk.API.Security;
+using LabDesk.Application.Common;
 using LabDesk.Application.Reports;
 using LabDesk.Domain.Enums;
 using LabDesk.Domain.Entities;
@@ -65,8 +66,12 @@ public sealed class ReportsEndpointsTests
         overdueResponse.Content.Headers.ContentDisposition!.DispositionType.Should().Be("attachment");
         overdueResponse.Content.Headers.ContentDisposition.FileName.Should().Be("overdue-tickets.json");
         overdueResponse.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
-        var overdueTickets = await overdueResponse.Content.ReadFromJsonAsync<List<OverdueTicketReportDto>>();
-        overdueTickets.Should().ContainSingle().Which.Should().BeEquivalentTo(overdue);
+        var overdueTickets = await overdueResponse.Content.ReadFromJsonAsync<PagedResult<OverdueTicketReportDto>>();
+        overdueTickets!.Page.Should().Be(1);
+        overdueTickets.PageSize.Should().Be(PageRequest.DefaultPageSize);
+        overdueTickets.TotalCount.Should().Be(1);
+        overdueTickets.TotalPages.Should().Be(1);
+        overdueTickets.Items.Should().ContainSingle().Which.Should().BeEquivalentTo(overdue);
     }
 
     [Fact]
@@ -116,7 +121,12 @@ public sealed class ReportsEndpointsTests
         summary.AverageResolutionHours.Should().BeNull();
         summary.Statuses.Should().OnlyContain(status => status.TicketCount == 0);
         (await machineResponse.Content.ReadFromJsonAsync<List<TopMachineReportDto>>()).Should().BeEmpty();
-        (await overdueResponse.Content.ReadFromJsonAsync<List<OverdueTicketReportDto>>()).Should().BeEmpty();
+        var overdueTickets = await overdueResponse.Content.ReadFromJsonAsync<PagedResult<OverdueTicketReportDto>>();
+        overdueTickets!.Items.Should().BeEmpty();
+        overdueTickets.Page.Should().Be(1);
+        overdueTickets.PageSize.Should().Be(PageRequest.DefaultPageSize);
+        overdueTickets.TotalCount.Should().Be(0);
+        overdueTickets.TotalPages.Should().Be(0);
     }
 
     [Fact]
@@ -309,6 +319,80 @@ public sealed class ReportsEndpointsTests
     }
 
     [Fact]
+    public async Task OverdueTickets_ReturnsRequestedPageAndTotalCount()
+    {
+        var overdue = Enumerable.Range(1, 5)
+            .Select(index => new OverdueTicketReportDto(
+                Guid.NewGuid(), $"LD-{index:00}", $"Issue {index}", TicketStatus.InProgress.ToString(),
+                new DateTime(2026, 5, index, 10, 0, 0, DateTimeKind.Utc),
+                new DateTime(2026, 5, index, 10, 5, 0, DateTimeKind.Utc),
+                $"PC-{index:00}", "Lab A", "Floor 1"))
+            .ToArray();
+        var query = new StubTicketReportQuery(EmptySummary(), [], overdue);
+        using var factory = CreateFactory(query);
+        using var client = factory.CreateClient();
+        AuthenticateAs(client, Roles.Admin);
+
+        using var response = await client.GetAsync("/api/reports/overdue-tickets?page=2&pageSize=2");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var result = await response.Content.ReadFromJsonAsync<PagedResult<OverdueTicketReportDto>>();
+        result!.Page.Should().Be(2);
+        result.PageSize.Should().Be(2);
+        result.TotalCount.Should().Be(5);
+        result.TotalPages.Should().Be(3);
+        result.Items.Select(item => item.TicketCode).Should().Equal("LD-03", "LD-04");
+        query.LastOverduePageRequest!.Page.Should().Be(2);
+        query.LastOverduePageRequest.PageSize.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task OverdueTickets_PageSizeTooLarge_ReturnsBadRequestWithoutQuerying()
+    {
+        var query = new StubTicketReportQuery(EmptySummary(), [], []);
+        using var factory = CreateFactory(query);
+        using var client = factory.CreateClient();
+        AuthenticateAs(client, Roles.Admin);
+
+        using var response = await client.GetAsync("/api/reports/overdue-tickets?pageSize=101");
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        query.OverdueCallCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task OverdueTickets_ExportCsv_ReturnsAllRowsWithoutTruncation()
+    {
+        var overdue = Enumerable.Range(1, 25)
+            .Select(index => new OverdueTicketReportDto(
+                Guid.NewGuid(), $"LD-{index:00}", $"Issue {index}", TicketStatus.InProgress.ToString(),
+                new DateTime(2026, 5, 1, 10, index, 0, DateTimeKind.Utc),
+                new DateTime(2026, 5, 1, 10, index + 1, 0, DateTimeKind.Utc),
+                $"PC-{index:00}", "Lab A", "Floor 1"))
+            .ToArray();
+        var query = new StubTicketReportQuery(EmptySummary(), [], overdue);
+        using var factory = CreateFactory(query);
+        using var client = factory.CreateClient();
+        AuthenticateAs(client, Roles.Admin);
+
+        using var response = await client.GetAsync("/api/reports/overdue-tickets?format=csv&page=2&pageSize=2");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        var preamble = Encoding.UTF8.GetPreamble();
+        bytes.Take(preamble.Length).SequenceEqual(preamble).Should().BeTrue();
+        var csv = Encoding.UTF8.GetString(bytes, preamble.Length, bytes.Length - preamble.Length);
+        var lines = csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        lines.Should().HaveCount(26);
+        foreach (var ticket in overdue)
+        {
+            csv.Should().Contain(ticket.TicketCode);
+        }
+
+        query.LastOverduePageRequest.Should().BeNull();
+    }
+
+    [Fact]
     public async Task Student_CannotExportReport()
     {
         var query = new StubTicketReportQuery(EmptySummary(), [], []);
@@ -363,6 +447,7 @@ public sealed class ReportsEndpointsTests
         public int SummaryCallCount { get; private set; }
         public int OverdueCallCount { get; private set; }
         public int? LastMachineLimit { get; private set; }
+        public PageRequest? LastOverduePageRequest { get; private set; }
 
         public Task<TicketSummaryReportDto> GetTicketSummaryAsync(CancellationToken cancellationToken = default)
         {
@@ -383,6 +468,20 @@ public sealed class ReportsEndpointsTests
         {
             OverdueCallCount++;
             return Task.FromResult(overdue);
+        }
+
+        public Task<PagedResult<OverdueTicketReportDto>> GetOverdueTicketsAsync(
+            PageRequest pageRequest,
+            CancellationToken cancellationToken = default)
+        {
+            OverdueCallCount++;
+            LastOverduePageRequest = pageRequest;
+            var items = overdue.Skip(pageRequest.Skip).Take(pageRequest.PageSize).ToArray();
+            return Task.FromResult(new PagedResult<OverdueTicketReportDto>(
+                items,
+                pageRequest.Page,
+                pageRequest.PageSize,
+                overdue.Count));
         }
     }
 }
